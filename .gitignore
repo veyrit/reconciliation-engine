@@ -1,0 +1,34 @@
+# Local inputs and generated output
+/data/
+/output/
+*.csv
+*.tsv
+*.xlsx
+*.parquet
+*.duckdb
+*.duckdb.wal
+
+# Reviewed synthetic fixtures for automated tests
+!/tests/fixtures/synthetic/**/*.csv
+!/tests/fixtures/synthetic/**/*.tsv
+!/tests/fixtures/synthetic/**/*.xlsx
+
+# Local configuration and credentials
+.env
+.env.*
+!/.env.example
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
