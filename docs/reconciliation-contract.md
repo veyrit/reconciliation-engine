@@ -1,5 +1,85 @@
 # Reconciliation contract
 
+## First implementation profile — USD
+
+Approved 3 December 2026. These rules apply to the ten examples unless
+a fixture explicitly supplies a different run setting.
+
+### Amount text and scale
+
+Read the decoded CSV field exactly as supplied and retain its original text.
+An accepted amount has an optional ASCII minus, one or more ASCII digits,
+and an optional decimal point followed by one or two ASCII digits. Leading
+zeros are allowed. Interpret accepted amounts as exact cents throughout
+parsing, comparison and aggregation. No rounding occurs at any stage.
+
+| Decoded amount field (JSON string) | Expected result |
+|---|---|
+| `"12"`, `"12.0"`, `"012.00"` | Each is exactly 12.00 USD. |
+| `"-0.50"`, `"-0.00"` | Respectively -0.50 USD and explicit zero. |
+| `""` | Missing amount. The value is unknown. |
+| `"1.230"`, `"1.235"` | Excess precision. The monetary value is unresolved even when the extra digit is zero. |
+| `" "`, `" 12"`, `"12 "`, `"+12"`, `".50"`, `"12."`, `"1,234.50"`, `"$12"`, `"1e2"`, `"１２"` | Invalid amount text. Retain the field for review. |
+
+Excess precision applies when the field otherwise follows the decimal
+grammar and has three or more fractional digits. All other nonempty
+fields outside the accepted grammar are invalid amount text.
+
+### Tolerance
+
+Default to 0.00 USD. A run may explicitly supply an absolute tolerance
+in nonnegative whole cents. Reject negative or fractional-cent settings.
+Record the effective tolerance with the result. Example 10 supplies
+0.02 USD for that fixture only.
+
+For each comparable pair, keep the exact signed difference `d = left - right`.
+Zero is equal. A nonzero difference is within tolerance when its absolute
+value is at most the effective tolerance, including the boundary.
+Larger differences are outside tolerance. Every signed difference keeps
+its full value in the totals, including those within tolerance.
+
+### Currency, exceptions and totals
+
+Only the exact field `USD` is supported. A zero-length currency field
+is missing. Any other nonempty field, including `usd` or a padded code,
+is unsupported. Preserve both original fields. Two different nonempty
+currency fields on a linked pair also produce a mismatch diagnostic.
+No currency conversion is performed.
+
+Keep both rows of a unique pair in one linked exception when either amount
+or currency prevents comparison. Report each affected side, row, field and
+original value. The pair difference is unavailable and other keys continue.
+Keep the existing disposition of each one-sided, incomplete-key or
+duplicate-key row. Diagnostics never count a source row twice.
+
+Each row with a usable amount and exact USD currency counts once in its
+own ledger total, including rows in quarantine or linked exceptions.
+For a partially covered ledger, report the known USD subtotal and its
+coverage (usable rows out of all rows). Its full total is unavailable.
+A full ledger difference requires two complete, comparable totals.
+Examples 5 and 8 govern file-level failures before final row dispositions.
+
+### Worked profile check
+
+Run these six unique keys together at the default tolerance. The currency
+cell marked `""` is a zero-length field. These are decoded field values.
+
+| Key | Left amount | Left currency | Right amount | Right currency | Expected pair outcome |
+|---|---|---|---|---|---|
+| A | `012.0` | USD | `12.00` | USD | Equal, 0.00 USD |
+| B | `-0.50` | USD | `-0.51` | USD | Outside tolerance, +0.01 USD |
+| C | `1.230` | USD | `1.23` | USD | Linked exception, excess precision on left |
+| D | `2.00` | USD | `2.00` | EUR | Linked exception, currencies differ and right currency is unsupported |
+| E | `3.00` | EUR | `3.00` | EUR | Linked exception, unsupported currency on both sides |
+| F | `4.00` | `""` | `4.00` | USD | Linked exception, missing left currency |
+
+Left known subtotal (3 of 6) is 12.00 - 0.50 + 2.00 = 13.50 USD.
+Right known subtotal (4 of 6) is 12.00 - 0.51 + 1.23 + 4.00 = 16.72 USD.
+Both full totals and the full ledger difference are unavailable.
+The two comparable pairs and four linked exceptions cover all twelve rows.
+With an explicit tolerance of 0.01 USD, B is within tolerance at the
+boundary and its signed difference remains +0.01 USD. Subtotals are unchanged.
+
 ## Example 1. Unique transaction IDs in USD
 
 Read columns by header name. Pair rows by the exact text of `txn_id`.
@@ -45,8 +125,8 @@ The two pairs and two one-sided keys account for all three rows on each side.
 - Subtracting ledger totals gives 180.15 - 173.37 = +6.78.
 - Adding the four contributions gives 0.00 + 0.63 + 16.05 - 9.90 = +6.78.
 
-General key and amount normalization, rounding, tolerance and its boundary,
-and currency handling (including conversion) remain open.
+Examples 6 and 7 specify ASCII-space handling in keys. The first
+implementation profile specifies the money rules beyond this fixture.
 
 ## Example 2. A duplicate composite key in USD
 

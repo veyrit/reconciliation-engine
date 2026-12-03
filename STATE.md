@@ -1,6 +1,6 @@
 # Reconciliation engine state
 
-Local contract checkpoint, 3 December 2026. Ten worked examples in `docs/reconciliation-contract.md` specify expected behavior.
+Contract state, 3 December 2026. The ten worked examples and the approved first USD implementation profile in `docs/reconciliation-contract.md` specify expected behavior.
 
 ## Completed
 
@@ -10,6 +10,7 @@ Local contract checkpoint, 3 December 2026. Ten worked examples in `docs/reconci
 
 - Wrote five synthetic contract examples covering unique keys and one-sided records, duplicate composite keys, empty amounts, incomplete keys, and invalid required headers.
 - Added Examples 6 through 10 for ASCII spaces in keys, a UTF-8 decoding failure, an invalid non-key date, and a fixture-specific tolerance boundary.
+- Recorded the approved USD profile and a six-pair worked check covering exact cents, excess precision, currency exceptions, tolerance and subtotal coverage.
 
 ## Verified
 
@@ -26,6 +27,8 @@ As of 3 December 2026, the operator reported PASS on Huawei for the document che
 
 The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked the invalid byte at offset 45. Step 18 checked all four pair outcomes and the exact USD totals. Engine verification is pending.
 
+The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
+
 A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Engine correctness, workbook and manifest output, and throughput have yet to be measured.
 
 ## Known Edge Cases
@@ -33,7 +36,7 @@ A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. 
 - On the primary workstation, an empty Git diff opened an interactive pager. Set `GIT_PAGER=cat` for scripted Git commands.
 - A failed file parse may leave the row count unknown. Missing or duplicate required headers need a file-level diagnostic.
 - Two composite keys can collide if their fields are joined as plain text. A duplicated key on one side can make a unique record on the other side ambiguous.
-- Example 3 distinguishes a zero-length amount from explicit zero. General normalization, rounding, tolerance and its boundary, and currency handling remain open. Examples 8 and 9 now cover a decoding failure and an invalid calendar date outside the key.
+- Example 3 distinguishes a zero-length amount from explicit zero. The first USD profile also distinguishes invalid text, excess precision, and missing, unsupported or differing currencies. Examples 8 and 9 cover a decoding failure and an invalid calendar date outside the key.
 - Input permutations should preserve the logical result. A change to the order of source bytes changes what the manifest must hash.
 
 ## Step 14 key policy
@@ -42,7 +45,7 @@ The operator reported the five-example checkpoint at `e5a8793f7ab42cd2bb802664b3
 
 ## Step 15 key policy
 
-Example 7 classifies a component made entirely of ASCII spaces as missing before duplicate detection and pairing. Each affected row is quarantined individually and its original text is retained. Tabs and other Unicode whitespace, general rounding, tolerance, and currency policies remain open.
+Example 7 classifies a component made entirely of ASCII spaces as missing before duplicate detection and pairing. Each affected row is quarantined individually and its original text is retained. Rules for tabs and other Unicode whitespace in keys remain open.
 
 ## Step 16 encoding example
 
@@ -54,10 +57,14 @@ Example 9 records the selected policy for an invalid declared date outside the u
 
 ## Step 18 tolerance example
 
-Example 10 uses an inclusive two-cent absolute boundary for a single USD fixture. Exact equality, nonzero differences within tolerance, and differences outside tolerance are distinct outcomes. All signed differences contribute to the totals. General tolerance, rounding, and currency policies remain open.
+Example 10 uses an inclusive two-cent absolute boundary for a single USD fixture. Exact equality, nonzero differences within tolerance, and differences outside tolerance are distinct outcomes. All signed differences contribute to the totals.
+
+## Step 20 first USD implementation profile
+
+The operator approved all four decisions. Accept signed ASCII decimal amounts in the contract grammar with zero to two fractional digits and reject excess precision without rounding. Use 0.00 USD tolerance by default and record any explicit whole-cent override. The boundary is inclusive. Compare only exact USD currencies. Report currency issues on the original rows and retain known subtotals with coverage when full totals are unavailable. The profile and worked check are specifications. Engine verification is pending.
 
 ## Exact Next Atomic Step
 
-Agree the first implementation profile before writing engine code. Use the ten examples to review accepted amount text and scale, excess precision and rounding, the default tolerance and its boundary, and how to report unsupported or mismatched currencies. Example 10's two-cent boundary applies only to its fixture. Broader policies remain open pending approval.
+After verifying this documentation checkpoint locally, implement the first vertical slice from two synthetic UTF-8 CSV inputs through the shared Python 3.13 core for Example 1. Verify the two unique-key pairs, the two one-sided rows, named-column selection and exact USD totals (left 180.15, right 173.37, difference +6.78) at default tolerance. Keep workbook, manifest and UI work for later milestones.
 
-After the contract and profile are locked, use bounded local codex CLI prompts for vertical milestones, read-only agy CLI diff audits, and deterministic Konsole pass/fail gates. Deliver short Konsole scripts inline with GIT_PAGER=cat.
+Use bounded local codex CLI prompts for vertical milestones, read-only agy CLI diff audits, and deterministic Konsole pass/fail gates. Deliver short Konsole scripts inline with GIT_PAGER=cat.
