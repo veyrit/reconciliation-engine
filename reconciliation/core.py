@@ -50,7 +50,7 @@ class Outcome:
 
 @dataclass(frozen=True)
 class Reconciliation:
-    """Each ledger's coverage is (usable rows, total rows)."""
+    """Each ledger's coverage is (usable rows, total rows). CSV inputs also supply byte hashes."""
 
     outcomes: tuple[Outcome, ...]
     left_known_subtotal_cents: int
@@ -58,6 +58,8 @@ class Reconciliation:
     left_coverage: tuple[int, int]
     right_coverage: tuple[int, int]
     tolerance_cents: int = 0
+    left_input_sha256: str | None = None
+    right_input_sha256: str | None = None
 
     @property
     def left_total_cents(self) -> int | None:

@@ -240,8 +240,24 @@ On Huawei, agy returned CLEAR on all six Step 39 files. The review integrity gat
 
 The reviewer recorded two nonblocking test coverage observations. The implementation reports currency mismatches on both linked rows. The permanent tests require a mismatch and check each reported diagnostic's provenance, without requiring both rows to receive it. The implementation also rejects boolean and whole-float tolerances. The permanent rejection cases cover a negative integer and fractional settings.
 
+## Step 42
+
+Step 42 began on a clean `main` at the Step 41 checkpoint `0fb586a197a196415f060bd40e6c73632ff41fdd`. The selected Flagship 1 milestone is Milestone 6, workbook and JSON audit export. Its first slice records exact input provenance.
+
+`reconcile_csv` returns `left_input_sha256` and `right_input_sha256` as 64-character lowercase hex digests. The reader updates one SHA-256 per side with each original binary block before splitting lines or decoding UTF-8. That single pass covers the header through EOF. A comparison of decoded rows alone leaves both hashes at `None`.
+
+On Python 3.13.18, `python3.13 -m unittest discover -v` from the repository root passed all 44 tests at the checkpoint. Before implementation, `python3.13 -m unittest -v tests.test_input_hashes` exposed the missing hash attribute on successful calls and passed the malformed-file case. After implementation, root discovery passed all 48 tests.
+
+The four new tests use temporary synthetic files. Independent SHA-256 oracles checked LF, CRLF, bare CR, optional CSV quoting, an unterminated final line ending in multibyte UTF-8, and header-only inputs. Swapping the equivalent ledgers swapped the hashes and preserved the raw fields, L1 and R1 references, 1250-cent totals and source files. Replacing both pathnames immediately after opening left the original digests and the +25-cent pair difference intact. A truncated UTF-8 sequence at EOF raised the right-file error at its original byte offset before matching. In separate in-memory checks, the pathname-replacement test detected an extra hashing pass before parsing, an extra pass after parsing, and a rewind on the open stream.
+
+The workbook, finalized-workbook SHA-256 and JSON audit manifest remain pending. The hosted GitHub Actions result, fresh Lenovo/Debian clone run and 100,000-row peak-memory and throughput measurements also remain pending.
+
+## Step 43 read-only review of input hashes
+
+The Huawei Step 43 gate passed. agy returned CLEAR on all five Step 42 files. It traced each digest from its opened binary stream through EOF and checked that a malformed input stops before a result is returned. Hashes remain unavailable for comparisons made from decoded rows alone. Full result equality now includes the input hashes, so equivalent CSV spellings can give identical outcomes and totals while their result objects compare unequal.
+
+The 48 passing tests and three separate mutation checks were recorded during Step 42. Step 43 was a static review. The reviewer found no new whole-file buffer in the code. Peak memory and throughput remain unmeasured.
+
 ## Exact Next Atomic Step
 
-After the Step 41 gate prints the local checkpoint SHA and PASS, hand off Reconciliation Milestone 5 in a fresh Flagship 1 chat. Include the full SHA and the current `AI_OPERATOR_PROTOCOL.md`, `AGENTS.md` and `STATE.md`. Use the checkpoint and pending items under Verified to select the next bounded Flagship 1 milestone. Both batches of contract rules are then checkpointed locally.
-
-Use bounded local codex CLI prompts for vertical milestones, read-only agy CLI diff audits, and deterministic Konsole pass/fail gates. Deliver short Konsole scripts inline with GIT_PAGER=cat.
+After the Step 44 local checkpoint passes, implement the first Milestone 6 workbook and JSON audit manifest for the synthetic Example 1 fixture. Generate both from a single reconciliation result, carry its exact left and right input SHA-256 values into the manifest, and hash the finalized workbook. Reopen the workbook and verify the four outcomes, six source rows and net of +678 cents. Independently recompute all three hashes. Use the bounded local codex harness and leave the changes unstaged for read-only agy review.

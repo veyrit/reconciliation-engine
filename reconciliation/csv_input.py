@@ -3,7 +3,7 @@
 import csv
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -75,9 +75,13 @@ def _check_headers(headers: list[str], source: str, required: tuple[str, ...]) -
             raise ValueError(f"{source}: duplicate header {name!r} at columns {columns}")
 
 
-def _utf8_lines(stream: BinaryIO, source: str) -> Iterator[str]:
+def _utf8_lines(
+    stream: BinaryIO, source: str, update_hash: Callable[[bytes], None] | None = None
+) -> Iterator[str]:
     offset = 0
     for block in stream:
+        if update_hash is not None:
+            update_hash(block)
         # Binary iteration stops at LF. Split bare CR lines too, keeping the
         # original terminators for the CSV reader and its quoted fields.
         for line in block.splitlines(keepends=True):
@@ -95,12 +99,15 @@ def read_ledger(
     side: Side,
     key_fields: tuple[str, ...] = TXN_ID_FIELDS,
     date_fields: tuple[str, ...] = (),
+    *,
+    update_hash: Callable[[bytes], None] | None = None,
 ) -> list[SourceRow]:
+    """Parse the ledger, passing each original binary block to update_hash when supplied."""
     source = f"{side} input {path}"
     prefix = "L" if side == "left" else "R"
     try:
         with Path(path).open("rb") as stream:
-            reader = csv.reader(_utf8_lines(stream, source), strict=True)
+            reader = csv.reader(_utf8_lines(stream, source, update_hash), strict=True)
             headers = next(reader, [])
             _check_headers(headers, source, (*key_fields, "amount", "currency", *date_fields))
             rows = []

@@ -1,5 +1,7 @@
 """Local USD reconciliation."""
 
+from dataclasses import replace
+from hashlib import sha256
 from pathlib import Path
 
 from .core import ACCOUNT_REF_FIELDS, TXN_ID_FIELDS, Reconciliation, compare_rows
@@ -29,6 +31,7 @@ def reconcile_csv(
     A duplicate complete tuple on either side quarantines every row with that key.
     File, header and CSV parsing failures raise ValueError before matching.
     A UTF-8 decoding error identifies the side, path and zero-based file byte offset.
+    The result carries each input's SHA-256 hex digest over its original bytes.
     """
     if key_fields not in (TXN_ID_FIELDS, ACCOUNT_REF_FIELDS):
         raise ValueError(f"unsupported key_fields: {key_fields!r}")
@@ -38,6 +41,11 @@ def reconcile_csv(
         or tolerance_cents < 0
     ):
         raise ValueError("tolerance_cents must be a nonnegative integer")
-    left = read_ledger(left_path, "left", key_fields, date_fields)
-    right = read_ledger(right_path, "right", key_fields, date_fields)
-    return compare_rows(left, right, key_fields, tolerance_cents=tolerance_cents)
+    left_hash = sha256()
+    left = read_ledger(left_path, "left", key_fields, date_fields, update_hash=left_hash.update)
+    right_hash = sha256()
+    right = read_ledger(right_path, "right", key_fields, date_fields, update_hash=right_hash.update)
+    result = compare_rows(left, right, key_fields, tolerance_cents=tolerance_cents)
+    return replace(
+        result, left_input_sha256=left_hash.hexdigest(), right_input_sha256=right_hash.hexdigest()
+    )
