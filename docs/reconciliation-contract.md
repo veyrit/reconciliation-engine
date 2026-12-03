@@ -224,3 +224,126 @@ The left fixture has one data record with a hand-checked total of
 12.50 USD. Each right fixture visibly contains one data record.
 A reader that stops at the header can leave its parsed record count
 unknown. The right total and the cross-ledger difference are unavailable.
+
+## Example 6. Preserve surrounding ASCII spaces in keys by default
+
+Preserve leading and trailing ASCII spaces (U+0020) in each declared key
+component for both duplicate detection and pairing. Keep the original
+field text available for review. The JSON quotes below delimit the key
+strings. In "INV-7 " the last character inside the quotes is one space.
+
+Each source row carries 10.00 USD. Run cases A and B independently.
+
+| Case | Left ledger (row and txn_id) | Right ledger (row and txn_id) |
+|---|---|---|
+| A | L1 `"INV-7"` | R1 `"INV-7 "` |
+| B | L1 `"INV-7"`, L2 `"INV-7 "` | R1 `"INV-7"` |
+
+| Case | Source rows | Disposition | Contribution to left minus right (USD) |
+|---|---|---|---:|
+| A | L1 | Quarantine, missing right counterpart | +10.00 |
+| A | R1 | Quarantine, missing left counterpart | -10.00 |
+| B | L1, R1 | Equal pair on the exact key | 0.00 |
+| B | L2 | Quarantine, missing right counterpart | +10.00 |
+
+Case A totals 10.00 USD on each side. The two one-sided contributions
+sum to 0.00 USD. Both rows remain unresolved.
+Case B totals 10.00 + 10.00 = 20.00 USD on the left and 10.00 USD on
+the right. L2 accounts for the +10.00 USD difference. The two keys
+on the left are distinct. All three source rows are accounted for.
+
+## Example 7. An all-space key component is missing
+
+Check each required key component before duplicate detection and pairing.
+A zero-length component or one consisting entirely of one or more ASCII
+spaces (U+0020) is missing. Quarantine its row individually, identify the
+missing component, and retain the original field text. A nonblank key
+keeps its surrounding ASCII spaces under Example 6.
+
+Run A and B separately. Every row has account OPER. The key is (account,
+ref). The table gives each ref as a JSON string and every amount in USD.
+Each \u0020 escape denotes one literal ASCII space in the source value.
+
+| Case | Left row, ref, USD | Right row, ref, USD | Expected disposition |
+|---|---|---|---|
+| A | L1 `"\u0020\u0020"` 10.00 | - | Quarantine L1, missing ref |
+| A | - | R1 `"\u0020\u0020"` 10.00 | Quarantine R1, missing ref |
+| B | L1 `"\u0020INV-7\u0020"` 4.00 | R2 `"\u0020INV-7\u0020"` 4.00 | Equal pair |
+| B | L2 `"INV-7"` 6.00 | R1 `"INV-7"` 6.00 | Equal pair |
+
+A has 10.00 USD on each side. L1 contributes +10.00 and R1 contributes
+-10.00 to the ledger difference of 0.00 USD. Both remain unresolved.
+B totals 4.00 + 6.00 = 10.00 USD on the left and 6.00 + 4.00 = 10.00 USD
+on the right. The two equal pairs account for all four rows exactly once.
+
+## Example 8. A UTF-8 decoding error after a valid record
+
+Both inputs declare UTF-8. These Python byte literals specify the entire
+files, including LF line endings and the final LF. The right input has
+one raw FF byte in its second data line. Offsets start at zero.
+
+| Input | Exact bytes |
+|---|---|
+| Left | `b'txn_id,amount,currency\nTX-801,10.00,USD\nTX-802,5.00,USD\n'` |
+| Right | `b'txn_id,amount,currency\nTX-801,10.00,USD\nTX-80\xff,5.00,USD\n'` |
+
+The right header occupies 23 bytes and the first data line occupies 17.
+Five more bytes spell TX-80. The next byte, at offset 23 + 17 + 5 = 45
+of the 56-byte file, is FF and cannot start a UTF-8 character.
+
+Report a file-level decoding error identifying the right input, UTF-8,
+and byte offset 45. Stop reconciliation without replacing or skipping
+the byte. Neither input receives final row dispositions. In particular,
+the TX-801 rows in the valid prefix cannot be published as a match.
+
+Left totals 10.00 + 5.00 = 15.00 USD. The right total and the ledger
+difference are unavailable. The valid prefix contains one complete data
+record. A buffered decoder may fail before yielding it. A final parsed
+row count for the right input is unknown.
+
+## Example 9. An invalid calendar date outside the matching key
+
+Match on the unique txn_id. The declared posted_on field must be a valid
+YYYY-MM-DD calendar date. Amounts are valid USD and totals use all rows
+without a date filter.
+
+| Source rows | txn_id | Left posted_on | Left USD | Right posted_on | Right USD |
+|---|---|---|---:|---|---:|
+| L1, R1 | TX-901 | 2026-04-31 | 10.00 | 2026-04-30 | 10.00 |
+| L2, R2 | TX-902 | 2026-05-01 | 5.00 | 2026-05-01 | 5.00 |
+
+- TX-901 produces one linked exception covering L1 and R1. Identify L1,
+  field posted_on, and preserve its original value 2026-04-31. April has
+  30 days. The date comparison is unavailable. The amount comparison is
+  complete and gives 10.00 - 10.00 = 0.00 USD.
+- Continue with TX-902. L2 and R2 form an equal pair. Both dates are
+  valid and equal, and 5.00 - 5.00 = 0.00 USD.
+
+Left totals 10.00 + 5.00 = 15.00 USD. Right totals 10.00 + 5.00 =
+15.00 USD. Left minus right is 0.00 USD, also the sum of the two pair
+amount differences. The equal pair and the linked exception account for
+all four source rows exactly once. TX-901 still requires date review.
+
+## Example 10. An inclusive USD tolerance boundary
+
+Only for this fixture, compare each uniquely keyed pair using an absolute
+tolerance of 0.02 USD, inclusive. Read the two-decimal source amounts as
+exact decimals. No rounding is needed. Let d be left minus right. Report
+zero as equal, 0 < abs(d) <= 0.02 as within tolerance, and abs(d) > 0.02
+as outside tolerance. Keep the original amounts and signed differences.
+
+| Source rows | txn_id | Left USD | Right USD | Signed d (USD) | Outcome |
+|---|---|---:|---:|---:|---|
+| L1, R1 | TX-1001 | 10.00 | 9.99 | +0.01 | Within tolerance |
+| L2, R2 | TX-1002 | 20.00 | 20.02 | -0.02 | Within tolerance |
+| L3, R3 | TX-1003 | 30.00 | 29.97 | +0.03 | Outside tolerance |
+| L4, R4 | TX-1004 | 40.00 | 40.00 | 0.00 | Equal |
+
+Left sums to 10.00 + 20.00 + 30.00 + 40.00 = 100.00 USD. Right sums to
+9.99 + 20.02 = 30.01, then 30.01 + 29.97 = 59.98, then 59.98 + 40.00
+= 99.98 USD. The ledger difference is +0.02 USD. Summing the pair
+differences gives +0.01 - 0.02 + 0.03 + 0.00 = +0.02 USD.
+
+All eight rows belong to exactly one pair each. TX-1003 remains outside
+tolerance even though the net difference is two cents. Swapping the
+ledgers preserves all four outcomes and reverses the net to -0.02 USD.
