@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Automated engine verification covers Example 1. Examples 2 through 10 and the full USD profile await end-to-end verification. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and manifest output and throughput also await verification.
+Automated engine verification covers Examples 1 and 2. Examples 3 through 10 and the full USD profile await end-to-end verification. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and manifest output and throughput also await verification.
 
 ## Known Edge Cases
 
@@ -83,8 +83,30 @@ The Huawei operator reported a CLEAR static review of all eight Step 21 changes 
 
 Two input policies remain open. The current reader rejects IDs made entirely of tabs or other Python whitespace. Only empty and all-ASCII-space keys have an approved missing-key rule. The reader also rejects duplicate optional column names so the field mapping retains every accepted value. Resolve these policies before claiming broader input support. Neither affects the Example 1 fixture.
 
+## Step 23 Example 1 checkpoint
+
+The Huawei operator reported that the reviewed Example 1 implementation passed the local Git checkpoint at `87a95595ca430b85746b2903a261f91361eb03cd`.
+
+## Step 24 Example 2 reconciliation
+
+`reconcile_csv(left_path, right_path, key_fields=("account", "ref"))` reads the two named fields into an ordered tuple and returns it in `Outcome.txn_id`. A repeated tuple gives each affected row its own outcome with its original fields and reference, a signed contribution and a `None` pair difference. The disposition identifies the side or sides with duplicates and both occurrence counts.
+
+On Python 3.13.18, root discovery with `python3.13 -m unittest discover -v` passed all seven tests, three for Example 1 and four for Example 2.
+
+- On the contract fixture, L2 and R1 paired on `("A", "B|C")` at 7.25 USD each. For `("A|B", "C")` (2 left, 1 right), L1, L3 and R2 contributed +12.00, +5.00 and -12.00 USD. The four outcomes covered all five rows once. The left total was 24.25 USD and the right total was 19.25 USD. The ledger difference and the sum of contributions both came to +5.00 USD.
+- Changing column order on each side preserved every outcome. After independently moving the left and right rows, the pair was L3 and R2. The +12.00, +5.00 and -12.00 USD contributions followed their source records to L2, L1 and R1.
+- Swapping the fixture ledgers produced a right duplicate (1 left, 2 right) and a -5.00 USD ledger difference. The both-sides case quarantined five rows for one key (2 left, 3 right). Its negative right amount contributed +0.25 USD. The transposed tuple `("C", "A|B")` received its own one-sided outcome. Totals were 24.25 and 25.05 USD, a difference of -0.80 USD.
+
+`Example2Tests.test_duplicate_on_both_sides` also asserts that the original two-argument call raises `ValueError` for duplicate `txn_id` values on the left and on the right in separate calls.
+
+Outside the unittest suite, a byte comparison matched the Example 2 CSVs to the contract blocks (74 bytes left, 59 right). A temporary check verified duplicate reasons and signed contributions for (2 left, 0 right) and (0 left, 2 right).
+
+## Step 25 read-only review
+
+On Huawei, agy reviewed the four tracked changes and three new files. It reported no engine defect in this scope and returned FINDINGS for the checkpoint chronology and test provenance. The review integrity gate passed. Step 26 corrects those two documentation findings.
+
 ## Exact Next Atomic Step
 
-After the local Example 1 checkpoint, implement and test Example 2 using the ordered pair (account, ref). Count each key on each side before pairing. For the contract fixture, quarantine L1, L3 and R2 for the left duplicate and pair L2 with R1. Verify all five rows once, left 24.25 USD, right 19.25 USD and left minus right +5.00 USD. Preserve the Example 1 entry point and its three tests.
+After the local Example 2 checkpoint passes, implement and test Example 3. For TX-301, retain L1 and R1 in one linked exception identifying the missing left amount. Its pair difference is unavailable. TX-302 and TX-303 pair equally. Verify all six rows once, the left known subtotal of 12.50 USD (2 of 3 rows), and the full right total of 12.50 USD (3 of 3). The full left total and ledger difference are unavailable. Preserve the Example 1 and 2 regression tests.
 
 Use bounded local codex CLI prompts for vertical milestones, read-only agy CLI diff audits, and deterministic Konsole pass/fail gates. Deliver short Konsole scripts inline with GIT_PAGER=cat.

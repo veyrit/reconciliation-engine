@@ -8,7 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Literal
 
-from .core import SourceRow
+from .core import TXN_ID_FIELDS, SourceRow
 
 
 _AMOUNT = re.compile(r"-?[0-9]+(?:\.([0-9]+))?")
@@ -27,9 +27,9 @@ def _amount_cents(text: str, location: str) -> int:
     return numerator * 100 // denominator
 
 
-def _check_headers(headers: list[str], source: str) -> None:
+def _check_headers(headers: list[str], source: str, key_fields: tuple[str, ...]) -> None:
     counts = Counter(headers)
-    for name in ("txn_id", "amount", "currency"):
+    for name in (*key_fields, "amount", "currency"):
         if name not in counts:
             raise ValueError(f"{source}: missing required header {name!r}")
     for name, count in counts.items():
@@ -37,14 +37,18 @@ def _check_headers(headers: list[str], source: str) -> None:
             raise ValueError(f"{source}: duplicate header {name!r}")
 
 
-def read_ledger(path: str | Path, side: Literal["left", "right"]) -> list[SourceRow]:
+def read_ledger(
+    path: str | Path,
+    side: Literal["left", "right"],
+    key_fields: tuple[str, ...] = TXN_ID_FIELDS,
+) -> list[SourceRow]:
     source = f"{side} input {path}"
     prefix = "L" if side == "left" else "R"
     try:
         with Path(path).open(encoding="utf-8", newline="") as stream:
             reader = csv.reader(stream, strict=True)
             headers = next(reader, [])
-            _check_headers(headers, source)
+            _check_headers(headers, source, key_fields)
             rows = []
             for number, values in enumerate(reader, 1):
                 ref = f"{prefix}{number}"
@@ -52,9 +56,10 @@ def read_ledger(path: str | Path, side: Literal["left", "right"]) -> list[Source
                 if len(values) != len(headers):
                     raise ValueError(f"{location}: expected {len(headers)} fields, got {len(values)}")
                 fields = dict(zip(headers, values, strict=True))
-                txn_id = fields["txn_id"]
-                if not txn_id or txn_id.isspace():
-                    raise ValueError(f"{location}: expected a nonblank txn_id, got {txn_id!r}")
+                for name in key_fields:
+                    value = fields[name]
+                    if not value or value.isspace():
+                        raise ValueError(f"{location}: expected a nonblank {name}, got {value!r}")
                 if fields["currency"] != "USD":
                     raise ValueError(f"{location}: expected currency 'USD', got {fields['currency']!r}")
                 cents = _amount_cents(fields["amount"], location)

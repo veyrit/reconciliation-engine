@@ -1,0 +1,4 @@
+account,ref,amount,currency
+A|B,C,12.00,USD
+A,B|C,7.25,USD
+A|B,C,5.00,USD
