@@ -88,8 +88,31 @@ class Example4Tests(unittest.TestCase):
             )
 
             right.write_text(header + repeated + "TILL,,,USD,unpriced\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "R2: missing amount requires a unique matched pair"):
-                reconcile_csv(left, right, key_fields=KEY_FIELDS)
+            result = reconcile_csv(left, right, key_fields=KEY_FIELDS)
+            for item in result.outcomes:
+                self.assertEqual((item.txn_id, item.disposition), (key, MISSING_REF))
+                self.assertIsNone(item.pair_difference_cents)
+            self.assertCountEqual(
+                [(ref_and_amount(item.left), ref_and_amount(item.right), item.contribution_cents)
+                 for item in result.outcomes],
+                [(("L1", 750), None, 750), (("L2", 750), None, 750),
+                 (None, ("R1", 750), -750), (None, ("R2", None), None)],
+            )
+            unpriced = next(item for item in result.outcomes if item.right and item.right.ref == "R2")
+            self.assertEqual(unpriced.right.fields["amount"], "")
+            self.assertEqual(
+                [(d.side, d.ref, d.field, d.raw, d.reason) for d in unpriced.diagnostics],
+                [("right", "R2", "amount", "", "missing amount")],
+            )
+            self.assertEqual(
+                (result.left_known_subtotal_cents, result.left_coverage, result.left_total_cents),
+                (1500, (2, 2), 1500),
+            )
+            self.assertEqual(
+                (result.right_known_subtotal_cents, result.right_coverage, result.right_total_cents),
+                (750, (1, 2), None),
+            )
+            self.assertIsNone(result.ledger_difference_cents)
 
     def test_missing_account_and_both_components(self):
         with TemporaryDirectory() as directory:

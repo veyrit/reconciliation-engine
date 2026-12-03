@@ -1,22 +1,38 @@
-"""Compare validated USD rows by exact key fields."""
+"""Reconcile source rows by exact key fields and account for all usable USD cents."""
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
 from itertools import chain
+from types import MappingProxyType
 from typing import Literal
 
 
 TXN_ID_FIELDS = ("txn_id",)
 ACCOUNT_REF_FIELDS = ("account", "ref")
 
+type Side = Literal["left", "right"]
+type AmountStatus = Literal["equal", "within tolerance", "outside tolerance"]
+
+
+@dataclass(frozen=True)
+class Diagnostic:
+    side: Side
+    ref: str
+    field: str
+    raw: str
+    reason: str
+
 
 @dataclass(frozen=True)
 class SourceRow:
-    """Original decoded fields and a side-local reference, numbered from the first data record."""
+    """Original decoded fields, a side-local reference and usable USD cents when known."""
 
     ref: str
     fields: Mapping[str, str]
     amount_cents: int | None
+    dates: Mapping[str, date | None] = field(default_factory=dict)
+    diagnostics: tuple[Diagnostic, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -27,6 +43,9 @@ class Outcome:
     disposition: str
     pair_difference_cents: int | None
     contribution_cents: int | None
+    amount_status: AmountStatus | None = None
+    date_comparisons: Mapping[str, bool | None] = field(default_factory=dict)
+    diagnostics: tuple[Diagnostic, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -97,34 +116,61 @@ def _quarantine_disposition(left_count: int, right_count: int) -> str:
 
 
 def _quarantine_row(
-    txn_id: str | tuple[str, ...], row: SourceRow, side: Literal["left", "right"], disposition: str
+    txn_id: str | tuple[str, ...], row: SourceRow, side: Side, disposition: str
 ) -> Outcome:
     amount = row.amount_cents
-    if amount is None:
-        raise ValueError(f"{row.ref}: missing amount requires a unique matched pair")
     if side == "left":
         left, right, contribution = row, None, amount
     else:
-        left, right, contribution = None, row, -amount
+        left, right, contribution = None, row, -amount if amount is not None else None
     return Outcome(
         txn_id, left, right, disposition,
         pair_difference_cents=None, contribution_cents=contribution,
+        date_comparisons=MappingProxyType(dict.fromkeys(row.dates)), diagnostics=row.diagnostics,
     )
 
 
-def _pair_rows(txn_id: str | tuple[str, ...], left: SourceRow, right: SourceRow) -> Outcome:
-    if left.amount_cents is None and right.amount_cents is None:
-        raise ValueError(f"{left.ref} and {right.ref}: missing amount on both sides")
-    if left.amount_cents is None or right.amount_cents is None:
-        side = "left" if left.amount_cents is None else "right"
-        disposition = f"Linked exception, missing {side} amount"
-        difference = None
-    else:
+def _amount_status(difference: int, tolerance_cents: int) -> AmountStatus:
+    if difference == 0:
+        return "equal"
+    if abs(difference) <= tolerance_cents:
+        return "within tolerance"
+    return "outside tolerance"
+
+
+def _pair_rows(
+    txn_id: str | tuple[str, ...], left: SourceRow, right: SourceRow, tolerance_cents: int
+) -> Outcome:
+    difference = None
+    status = None
+    if left.amount_cents is not None and right.amount_cents is not None:
         difference = left.amount_cents - right.amount_cents
+        status = _amount_status(difference, tolerance_cents)
+
+    dates = {}
+    for name, left_date in left.dates.items():
+        right_date = right.dates[name]
+        dates[name] = None if left_date is None or right_date is None else left_date == right_date
+
+    diagnostics = left.diagnostics + right.diagnostics
+    left_currency, right_currency = left.fields["currency"], right.fields["currency"]
+    if left_currency and right_currency and left_currency != right_currency:
+        diagnostics += (
+            Diagnostic("left", left.ref, "currency", left_currency, "currency mismatch"),
+            Diagnostic("right", right.ref, "currency", right_currency, "currency mismatch"),
+        )
+
+    missing_amounts = [issue.side for issue in diagnostics if issue.reason == "missing amount"]
+    if len(missing_amounts) == 1:
+        disposition = f"Linked exception, missing {missing_amounts[0]} amount"
+    elif diagnostics or difference is None:
+        disposition = "Linked exception"
+    else:
         disposition = "Paired, equal amounts" if difference == 0 else "Paired, changed amount"
     return Outcome(
         txn_id, left, right, disposition,
         pair_difference_cents=difference, contribution_cents=difference,
+        amount_status=status, date_comparisons=MappingProxyType(dates), diagnostics=diagnostics,
     )
 
 
@@ -145,6 +191,8 @@ def compare_rows(
     left_rows: Iterable[SourceRow],
     right_rows: Iterable[SourceRow],
     key_fields: tuple[str, ...] = TXN_ID_FIELDS,
+    *,
+    tolerance_cents: int = 0,
 ) -> Reconciliation:
     left, incomplete_left = _partition_rows(left_rows, key_fields)
     right, incomplete_right = _partition_rows(right_rows, key_fields)
@@ -162,7 +210,7 @@ def compare_rows(
         left_count, right_count = len(left_group), len(right_group)
         txn_id = _outcome_id(key)
         if left_count == 1 and right_count == 1:
-            outcomes.append(_pair_rows(txn_id, left_group[0], right_group[0]))
+            outcomes.append(_pair_rows(txn_id, left_group[0], right_group[0], tolerance_cents))
             continue
 
         disposition = _quarantine_disposition(left_count, right_count)
@@ -179,4 +227,5 @@ def compare_rows(
         right_known_subtotal_cents=right_subtotal,
         left_coverage=left_coverage,
         right_coverage=right_coverage,
+        tolerance_cents=tolerance_cents,
     )

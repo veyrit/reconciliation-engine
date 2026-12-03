@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Local engine verification covers Examples 1 through 8 in the Step 36 test run. Examples 9 and 10 and the remaining USD profile rules await Slice B. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and manifest output and throughput also await verification.
+Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and JSON audit manifest export, peak memory and throughput on the 100,000-row workload also await verification.
 
 ## Known Edge Cases
 
@@ -212,15 +212,36 @@ On Huawei, agy returned CLEAR on all five Step 36 files and the review integrity
 
 The reviewer noted a scaling limitation. The reader buffers bytes up to the next LF or end of file. A large CR-only input can put the entire file in that buffer before the reader splits it into lines. Peak memory and throughput remain unmeasured.
 
+## Step 39 Flagship 1, Milestone 5 Batch Slice B
+
+Step 39 began on a clean `main` at the Step 38 HEAD `fe584bf87e63d2ed91a5aa538fbf5443037801c0`.
+
+`reconcile_csv` accepts the keyword-only settings `tolerance_cents=0` and `date_fields=()`. Each outcome carries its amount status, comparisons for declared dates and diagnostics identifying the side, record, header and original field text. Differing nonempty currencies on a linked pair receive a mismatch diagnostic on both rows. A unique pair with row issues stays linked. Usable USD money on either row still counts toward that side's coverage and subtotal. Pairs without issues retain the existing equal-amount and changed-amount dispositions.
+
+### Permanent tests
+
+On Python 3.13.18, `python3.13 -m unittest discover -v` from the repository root passed all 44 methods. The 32 existing methods ran with the revised Example 4 assertion. The 12 new methods in `tests/test_slice_b.py` generate synthetic CSVs in temporary directories and exercise the public entry point.
+
+- In Example 9, L1's `2026-04-31` kept TX-901 linked to R1 with an unavailable date comparison and a zero amount difference. TX-902 compared equal on both fields. Both totals were 1500 cents and the net was zero. A separate two-date run accepted a leap day, identified an invalid right date at R2, and kept the signed differences of −3 and +2 cents. Tests also covered strict date spelling, required date headers and undeclared extra columns.
+- In the six-key Step 20 check, A was equal and B contributed +1 cent at both settings. B was outside the default tolerance and within the inclusive 1-cent boundary. C through F were four linked exceptions. The known subtotals were 1350 cents left (3 of 6) and 1672 right (4 of 6). Both full totals and the net were unavailable.
+- In Example 10, the signed differences at 2 cents were +1, −2, +3 and 0. The first two were within tolerance, the third was outside, and the fourth was equal. Totals of 10000 and 9998 cents gave a +2-cent net. Swapping ledgers preserved all four statuses and reversed every difference. Negative and fractional-cent settings raised `ValueError`.
+- The grammar cases distinguished explicit zero, empty text, excess precision (including `1.230` and `1.235`) and invalid text. They also checked a 30-digit integer part with a one-cent fraction. Mixed cases retained independent amount, currency and date diagnostics and accounted for each original row once.
+- One-sided, duplicate and incomplete-key quarantines retained their dispositions with bad money on either ledger. A usable −25-cent right credit contributed +25 cents. In the revised Example 4 case, all four rows received individual missing-ref quarantines. Unpriced R2 retained its empty amount, a missing-amount diagnostic and a `None` contribution. The full left total was 1500 cents (2 of 2). Right had 750 known cents (1 of 2), with its full total and the net unavailable.
+
+### One-off probes
+
+- Root discovery passed all 32 methods at the starting HEAD. Before the engine changes, the new expectations exposed the missing run settings and outcome fields, the reader's rejection of `1.230` and the old R2 missing-amount error.
+- Independently reordering rows and columns in a temporary mixed pair and quarantine case preserved all five logical outcomes. Row references followed the moved records. Subtotals remained 1150 cents left (2 of 4) and 1325 right (4 of 4). Both files retained their original bytes in each run.
+- On each side, a short record, malformed quoting and invalid UTF-8 at byte offset 54 after a row with field issues all raised file-level errors. A repeated declared date header identified columns 1 and 5. Across all eight runs, the matcher received no calls and both files retained their input bytes.
+
+## Step 40 read-only review of Batch Slice B
+
+On Huawei, agy returned CLEAR on all six Step 39 files. The review integrity gate passed. The reviewer traced the date exception in Example 9, the inclusive tolerance in Example 10, the six-key USD profile and the revised unpriced quarantine in Example 4. The 44-test run and separate Konsole checks belong to Step 39.
+
+The reviewer recorded two nonblocking test coverage observations. The implementation reports currency mismatches on both linked rows. The permanent tests require a mismatch and check each reported diagnostic's provenance, without requiring both rows to receive it. The implementation also rejects boolean and whole-float tolerances. The permanent rejection cases cover a negative integer and fractional settings.
+
 ## Exact Next Atomic Step
 
-After the Step 38 local Slice A checkpoint passes, implement and test the whole approved Batch Slice B below in one bounded local `codex` run through the public reconciliation API. Run root unittest discovery, including the existing Slice A tests and the updated quarantine assertion specified below. Leave the full Slice B diff unstaged for read-only `agy` review before its local Git checkpoint with the normal hook.
-
-### Batch Slice B (Examples 9 and 10 and the full Step 20 USD profile together)
-
-- Validate declared non-key `posted_on` values as actual YYYY-MM-DD calendar dates. For left `2026-04-31`, keep the uniquely keyed rows linked for review, identify the side, row and field, and retain the raw text. Date comparison is unavailable. Still compare valid USD amounts, process the next key, and include both pairs in the all-row totals.
-- Validate the entire raw amount field against `^-?[0-9]+(\.[0-9]{1,2})?$`. Use exact cents with no rounding. Distinguish empty, invalid and excess-precision values, including both `1.230` and `1.235`. Only exact `"USD"` is supported. Report missing, unsupported and mismatched currencies as specified, retaining the original amounts and currency fields. Keep one linked exception for a unique pair with unusable money and continue with the other keys.
-- Default the recorded tolerance to 0.00 USD. Accept explicit nonnegative whole cents and reject negative or fractional-cent settings. For signed `d = left - right`, zero is equal, a nonzero absolute difference at or below the inclusive tolerance is within tolerance, and larger differences are outside tolerance. Preserve the full signed difference in totals. Test all four Example 10 pairs at 0.02 USD and the Step 20 six-key worked check at both specified settings.
-- Make `_quarantine_row` safe when a quarantined row also carries an unusable amount or currency. Keep its original quarantine disposition, attach row-specific diagnostics and count it once. Its USD contribution is `None`. Report known subtotals and coverage, with full totals or the full difference unavailable where required. Test both ledger sides. In `test_repeated_incomplete_rows`, replace the earlier expected exception for the unpriced right row with assertions for its quarantine, unknown contribution and coverage. Preserve compatible regression assertions from both prior milestones and Slice A.
+After the Step 41 gate prints the local checkpoint SHA and PASS, hand off Reconciliation Milestone 5 in a fresh Flagship 1 chat. Include the full SHA and the current `AI_OPERATOR_PROTOCOL.md`, `AGENTS.md` and `STATE.md`. Use the checkpoint and pending items under Verified to select the next bounded Flagship 1 milestone. Both batches of contract rules are then checkpointed locally.
 
 Use bounded local codex CLI prompts for vertical milestones, read-only agy CLI diff audits, and deterministic Konsole pass/fail gates. Deliver short Konsole scripts inline with GIT_PAGER=cat.
