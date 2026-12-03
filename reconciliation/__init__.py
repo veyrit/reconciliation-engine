@@ -17,9 +17,11 @@ def reconcile_csv(
 ) -> Reconciliation:
     """Compare two UTF-8 CSV ledgers at zero tolerance.
 
-    Keys must be nonblank and amounts must be usable USD. The default requires
-    unique txn_id values. With key_fields=("account", "ref"), Outcome.txn_id
-    holds the ordered tuple and a duplicate on either side quarantines the group.
+    A zero-length amount requires a unique match with a usable USD counterpart.
+    Both rows stay linked and their difference is unknown. Keys must be nonblank
+    and currency must be USD. The default requires unique txn_id values.
+    With key_fields=("account", "ref"), Outcome.txn_id holds the ordered tuple
+    and a duplicate on either side quarantines the group.
     Unreadable or unsupported inputs raise ValueError before a result is returned.
     """
     if key_fields not in (TXN_ID_FIELDS, ("account", "ref")):

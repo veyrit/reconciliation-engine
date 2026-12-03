@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Automated engine verification covers Examples 1 and 2. Examples 3 through 10 and the full USD profile await end-to-end verification. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and manifest output and throughput also await verification.
+Automated engine verification covers Examples 1 through 3. Examples 4 through 10 and the full USD profile await end-to-end verification. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and manifest output and throughput also await verification.
 
 ## Known Edge Cases
 
@@ -105,8 +105,38 @@ Outside the unittest suite, a byte comparison matched the Example 2 CSVs to the 
 
 On Huawei, agy reviewed the four tracked changes and three new files. It reported no engine defect in this scope and returned FINDINGS for the checkpoint chronology and test provenance. The review integrity gate passed. Step 26 corrects those two documentation findings.
 
+## Step 27 Example 3 reconciliation
+
+At the start of Step 27, `git rev-parse HEAD` returned the local Step 26 commit `2452d1054e89063979bb951a5963553b670e37ee` on `main`.
+
+`reconcile_csv(left_path, right_path)` keeps a unique pair linked when exactly one amount is zero-length and its counterpart has a usable USD amount. The missing row has `amount_cents=None`. The outcome preserves both source references and all decoded fields, identifies the missing side in its disposition, and returns `None` for both `pair_difference_cents` and `contribution_cents`. Other keys continue normally.
+
+`left_known_subtotal_cents` and `right_known_subtotal_cents` include every usable amount once in its own ledger. `left_coverage` and `right_coverage` give (usable rows, total rows). Full totals require complete coverage of the respective ledger. The ledger difference requires two full totals.
+
+### Permanent tests
+
+On Python 3.13.18, `python3.13 -m unittest discover -v` from the repository root passed all 11 tests. The seven Example 1 and 2 tests passed alongside four Example 3 methods. Each new method checks the three outcomes, both source references and parsed amounts per pair, all six actual rows and their raw fields exactly once, dispositions, signed differences and contributions, subtotals, coverage and full totals.
+
+- On the contract fixture, TX-301 links L1 and R1 with the disposition `Linked exception, missing left amount`. R1's explicit zero counts as a usable right row. TX-302 and TX-303 each give a zero pair difference and contribution. The left known subtotal is 1250 cents (2 of 3), and the right subtotal and full total are 1250 cents (3 of 3). The full left total and ledger difference are `None`.
+- Swapping the ledgers gives `Linked exception, missing right amount` for TX-301. Both subtotals are 1250 cents. The left total is complete (3 of 3), right coverage is 2 of 3, and the full right total and ledger difference are `None`.
+- With independent row and column orders, TX-301 links L3 to R2. R2's -375 cents count toward the full right total of 876 cents (3 of 3). TX-303 contributes -1 cent. The left subtotal is 1250 cents (2 of 3), and the full left total and ledger difference are `None`.
+- Replacing the empty field with `0.00` gives three equal pairs, each contributing zero. Both subtotals and both full totals are 1250 cents (3 of 3 on each side), and the ledger difference is zero.
+
+### One-off checks
+
+- Both Example 3 fixtures matched their contract CSV blocks byte for byte, including the final LF (68 bytes left and 72 right).
+- On the Example 1 and 2 fixtures, the new known subtotals equaled their full totals. Coverage was 3 of 3 on both sides for Example 1, and 3 of 3 left and 2 of 2 right for Example 2.
+- In a temporary run, one key had a missing left amount and another had a missing right amount. Including two usable one-sided rows gave known subtotals of -40 cents left and 560 cents right (3 of 4 on each side). Both full totals and the ledger difference were `None`. Both input files retained their original bytes.
+- Sixteen temporary rejection cases raised `ValueError` with the expected diagnostics. They covered a single space on either side, other invalid nonempty text, excess precision, missing or unsupported currency, a blank key, a duplicate transaction ID, unsupported key fields, and missing or duplicate headers. Pairs with two empty amounts and empty amounts on unmatched or ambiguous composite-key rows also raised `ValueError`.
+
+Examples 4 through 10, configurable tolerance and the remaining exception rules in the USD profile are outside Step 27.
+
+## Step 28 read-only review
+
+The Huawei operator reported a CLEAR static review of all seven Step 27 changes. The reviewer traced the six Example 3 rows, checked how missing amounts affect coverage and full totals, and reviewed compatibility with the Example 1 and 2 callers. The review integrity gate passed. The eleven-test execution is recorded under Step 27.
+
 ## Exact Next Atomic Step
 
-After the local Example 2 checkpoint passes, implement and test Example 3. For TX-301, retain L1 and R1 in one linked exception identifying the missing left amount. Its pair difference is unavailable. TX-302 and TX-303 pair equally. Verify all six rows once, the left known subtotal of 12.50 USD (2 of 3 rows), and the full right total of 12.50 USD (3 of 3). The full left total and ledger difference are unavailable. Preserve the Example 1 and 2 regression tests.
+After the local Example 3 checkpoint passes, implement and test Example 4 using the ordered key (account, ref). Check for zero-length components before grouping. Quarantine L1 and R2 separately for their missing ref, retaining the original fields and the contributions of +7.50 USD and -7.50 USD. Pair L2 with R1 on (OPER, R-11). Verify all four rows once, full totals of 17.50 USD per ledger, and a ledger difference of 0.00 USD. Preserve the eleven Example 1 through 3 regression tests.
 
 Use bounded local codex CLI prompts for vertical milestones, read-only agy CLI diff audits, and deterministic Konsole pass/fail gates. Deliver short Konsole scripts inline with GIT_PAGER=cat.

@@ -14,9 +14,9 @@ from .core import TXN_ID_FIELDS, SourceRow
 _AMOUNT = re.compile(r"-?[0-9]+(?:\.([0-9]+))?")
 
 
-def _amount_cents(text: str, location: str) -> int:
+def _amount_cents(text: str, location: str) -> int | None:
     if text == "":
-        raise ValueError(f"{location}: missing amount (empty field)")
+        return None
     match = _AMOUNT.fullmatch(text)
     if match is None:
         raise ValueError(f"{location}: invalid amount text {text!r}")

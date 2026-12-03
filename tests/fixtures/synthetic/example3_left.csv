@@ -1,0 +1,4 @@
+txn_id,amount,currency
+TX-301,,USD
+TX-302,0.00,USD
+TX-303,12.50,USD
