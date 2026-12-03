@@ -34,7 +34,10 @@ def _check_headers(headers: list[str], source: str, key_fields: tuple[str, ...])
             raise ValueError(f"{source}: missing required header {name!r}")
     for name, count in counts.items():
         if count > 1:
-            raise ValueError(f"{source}: duplicate header {name!r}")
+            columns = ", ".join(
+                str(position) for position, field in enumerate(headers, 1) if field == name
+            )
+            raise ValueError(f"{source}: duplicate header {name!r} at columns {columns}")
 
 
 def read_ledger(

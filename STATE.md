@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Automated engine verification covers Examples 1 through 4. Examples 5 through 10 and the full USD profile await end-to-end verification. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and manifest output and throughput also await verification.
+Automated engine verification covers Examples 1 through 5. Examples 6 through 10 and the full USD profile await end-to-end verification. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and manifest output and throughput also await verification.
 
 ## Known Edge Cases
 
@@ -160,8 +160,46 @@ On Python 3.13.18, `python3.13 -m unittest discover -v` from the repository root
 
 On Huawei, agy returned CLEAR after reviewing all seven Step 30 changes. It traced the two individual missing-ref quarantines and the one complete pair, including their signed contributions and ledger totals. The review integrity check passed. The operator's fifteen-test run is recorded under Step 30.
 
+## Step 33 Example 5 required headers
+
+Step 33 began on a clean `main` at the Step 32 HEAD `8d63c33261a4ae8e6f765f4c19cb0eea5dc11088`.
+
+The CSV reader includes every one-based column position of a repeated name in its file-level error. It counts decoded fields in source order. In both malformed contract runs, `reconcile_csv(left_path, right_path)` raises before matching or returning row dispositions or totals. The parsed right row count may remain unknown. The single TX-501 record in the valid left fixture gives the contract's hand check of 12.50 USD.
+
+### Permanent tests
+
+On Python 3.13.18, `python3.13 -m unittest discover -v` from the repository root passed all 19 tests. The four Example 5 methods call the public entry point. For every malformed input they assert a `ValueError` naming the side, path and field, and verify that the matcher received no calls.
+
+- Case A identifies the missing right `amount` header. A separate valid control using the left fixture on both sides gives one equal TX-501 pair, two totals of 1250 cents and a zero ledger difference.
+- Case B uses the same left fixture and identifies the duplicate right `amount` at columns 2, 3.
+- Temporary left inputs identify a missing `currency` header and a repeated `currency` at columns 1, 4.
+- A reordered right header reports all three `amount` columns, 1, 4, 6. The quoted `"amount"` decodes to the same name, and `"source,note"` occupies one column.
+
+### One-off checks
+
+- The three fixture files matched the Example 5 contract blocks byte for byte, including the final LF (40 bytes left, 27 right missing, 53 right duplicate).
+- Against the Step 32 reader, the new tests failed on each of the three duplicate diagnostics because they omitted the column positions.
+- On each ledger, a temporary file with one optional `memo,note` header retained its field value in an equal pair. Repeating that header raised a file-level `ValueError` on the affected side.
+
+## Step 34 read-only review
+
+On Huawei, agy returned CLEAR on all six Step 33 files. It traced both right-side header failures through the public entry point, including the missing `amount` and the duplicate `amount` in columns 2 and 3. Both stop before matching. The review integrity gate passed. The 19-test implementation run is recorded under Step 33.
+
 ## Exact Next Atomic Step
 
-After the local Example 4 checkpoint passes, implement and test both cases in contract Example 5 through the existing public entry point. Use the same valid left ledger for both runs. In case A, report a file-level error identifying the right input and the missing required amount header. In case B, identify the right input and both occurrences of the duplicate amount header at columns 2 and 3 (one-based). Stop before matching in each case. Neither row receives a disposition. The right total and ledger difference are unavailable, and a reader that stops at the header may leave the parsed right row count unknown. Preserve the fifteen Example 1 through 4 regression tests.
+After the local Step 35 Example 5 checkpoint passes, start **Reconciliation Milestone 5** with one bounded local `codex` implementation and test run for **Batch Slice A** through `reconcile_csv`. Keep the headless Python harness. For each slice, run its deterministic Konsole gates with `GIT_PAGER=cat`, give read-only `agy` the complete candidate diff including new files, then make one reviewed local Git checkpoint with the normal hook. Start Slice B only after the Slice A checkpoint passes. Both slices are planned work.
+
+### Batch Slice A (Examples 6, 7 and 8 together)
+
+- In each declared key component, preserve leading and trailing U+0020 ASCII spaces on nonblank text for both pairing and duplicate detection. Before grouping, classify `""` and U+0020-only components as missing. Quarantine each affected row individually, name the missing component(s) and retain the raw text. The Milestone 5 direction clarifies the earlier whitespace question for this rule. Keep tabs and other Unicode whitespace distinct from U+0020 and from each other. Exercise padded and unpadded keys, repeated missing components on both sides, and tab and non-ASCII whitespace controls.
+- Decode UTF-8 strictly. The contract's 56-byte right fixture must identify the right input, UTF-8 and the zero-based file-relative byte offset 45. Add a larger fixture with the invalid byte beyond a decoder buffer and multibyte text in the valid prefix. Check the offset independently against the raw file bytes. Stop at file level before publishing any prefix rows or matches. The right total and full difference are unavailable, and the final parsed right count may remain unknown.
+- Run the 19 Example 1–5 regressions and the new slice checks together before review.
+
+### Batch Slice B (Examples 9 and 10 and the full Step 20 USD profile together)
+
+- Validate declared non-key `posted_on` values as actual YYYY-MM-DD calendar dates. For left `2026-04-31`, keep the uniquely keyed rows linked for review, identify the side, row and field, and retain the raw text. Date comparison is unavailable. Still compare valid USD amounts, process the next key, and include both pairs in the all-row totals.
+- Validate the entire raw amount field against `^-?[0-9]+(\.[0-9]{1,2})?$`. Use exact cents with no rounding. Distinguish empty, invalid and excess-precision values, including both `1.230` and `1.235`. Only exact `"USD"` is supported. Report missing, unsupported and mismatched currencies as specified, retaining the original amounts and currency fields. Keep one linked exception for a unique pair with unusable money and continue with the other keys.
+- Default the recorded tolerance to 0.00 USD. Accept explicit nonnegative whole cents and reject negative or fractional-cent settings. For signed `d = left - right`, zero is equal, a nonzero absolute difference at or below the inclusive tolerance is within tolerance, and larger differences are outside tolerance. Preserve the full signed difference in totals. Test all four Example 10 pairs at 0.02 USD and the Step 20 six-key worked check at both specified settings.
+- Make `_quarantine_row` safe when a quarantined row also carries an unusable amount or currency. Keep its original quarantine disposition, attach row-specific diagnostics and count it once. Its USD contribution is `None`. Report known subtotals and coverage, with full totals or the full difference unavailable where required. Test both ledger sides. In `test_repeated_incomplete_rows`, replace the earlier expected exception for the unpriced right row with assertions for its quarantine, unknown contribution and coverage. Preserve compatible regression assertions from both prior milestones and Slice A.
 
 Use bounded local codex CLI prompts for vertical milestones, read-only agy CLI diff audits, and deterministic Konsole pass/fail gates. Deliver short Konsole scripts inline with GIT_PAGER=cat.
