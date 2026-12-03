@@ -58,16 +58,24 @@ class Reconciliation:
         return left - right
 
 
+def _missing_key_fields(row: SourceRow, key_fields: tuple[str, ...]) -> list[str]:
+    return [name for name in key_fields if row.fields[name].strip(" ") == ""]
+
+
+def _outcome_id(key: tuple[str, ...]) -> str | tuple[str, ...]:
+    return key[0] if len(key) == 1 else key
+
+
 def _partition_rows(
     rows: Iterable[SourceRow], key_fields: tuple[str, ...]
 ) -> tuple[dict[tuple[str, ...], list[SourceRow]], list[SourceRow]]:
     groups: dict[tuple[str, ...], list[SourceRow]] = {}
     incomplete = []
     for row in rows:
-        key = tuple(row.fields[name] for name in key_fields)
-        if key_fields == ACCOUNT_REF_FIELDS and "" in key:
+        if _missing_key_fields(row, key_fields):
             incomplete.append(row)
             continue
+        key = tuple(row.fields[name] for name in key_fields)
         group = groups.setdefault(key, [])
         if group and key_fields == TXN_ID_FIELDS:
             raise ValueError(f"duplicate txn_id {key[0]!r} in {group[0].ref} and {row.ref}")
@@ -144,14 +152,15 @@ def compare_rows(
     for side, rows in (("left", incomplete_left), ("right", incomplete_right)):
         for row in rows:
             key = tuple(row.fields[name] for name in key_fields)
-            missing = " and ".join(name for name in key_fields if row.fields[name] == "")
-            outcomes.append(_quarantine_row(key, row, side, f"Quarantine, missing {missing}"))
+            missing = " and ".join(_missing_key_fields(row, key_fields))
+            disposition = f"Quarantine, missing {missing}"
+            outcomes.append(_quarantine_row(_outcome_id(key), row, side, disposition))
 
     for key in sorted(left.keys() | right.keys()):
         left_group = left.get(key, ())
         right_group = right.get(key, ())
         left_count, right_count = len(left_group), len(right_group)
-        txn_id = key[0] if key_fields == TXN_ID_FIELDS else key
+        txn_id = _outcome_id(key)
         if left_count == 1 and right_count == 1:
             outcomes.append(_pair_rows(txn_id, left_group[0], right_group[0]))
             continue

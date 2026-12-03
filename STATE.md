@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Automated engine verification covers Examples 1 through 5. Examples 6 through 10 and the full USD profile await end-to-end verification. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and manifest output and throughput also await verification.
+Local engine verification covers Examples 1 through 8 in the Step 36 test run. Examples 9 and 10 and the remaining USD profile rules await Slice B. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and manifest output and throughput also await verification.
 
 ## Known Edge Cases
 
@@ -185,15 +185,36 @@ On Python 3.13.18, `python3.13 -m unittest discover -v` from the repository root
 
 On Huawei, agy returned CLEAR on all six Step 33 files. It traced both right-side header failures through the public entry point, including the missing `amount` and the duplicate `amount` in columns 2 and 3. Both stop before matching. The review integrity gate passed. The 19-test implementation run is recorded under Step 33.
 
+## Step 36 Reconciliation Milestone 5 Batch Slice A
+
+Step 36 began on a clean `main` at HEAD `dc7bbec78a71f19e12053266662cdd06d57bc91b`.
+
+`reconcile_csv` compares the original decoded key fields. An empty or U+0020-only component sends a row with a usable USD amount to individual quarantine before grouping. Its disposition names every missing component. The outcome retains the scalar `txn_id` or the ordered `(account, ref)` tuple, including its original whitespace. This resolves the key whitespace question recorded in Steps 15 and 22.
+
+### Permanent assertions
+
+On Python 3.13.18, `python3.13 -m unittest discover -v` from the repository root passed all 32 tests. The 19 earlier tests ran alongside 13 public API tests in `tests/test_slice_a.py`, which creates its ledgers in a temporary directory.
+
+- Example 6A gives two one-sided outcomes contributing +1000 and -1000 cents. In 6B the unpadded IDs pair and the trailing-space ID at L2 contributes the full +1000-cent ledger difference.
+- Example 7A quarantines L1 and R1 separately for missing `ref` and preserves both spaces. In 7B the padded ref pairs L1 with R2 and the unpadded ref pairs L2 with R1. Both cases total 1000 cents per ledger.
+- The key tests check each source reference, original field mapping and parsed amount once per side, as well as dispositions, pair differences, signed contributions, coverage, subtotals and full totals. They cover repeated incomplete keys on both ledgers, rows missing both `account` and `ref`, and distinct tab, nonbreaking space and em space IDs. Repeated complete padded IDs raise on either side. A repeated complete composite key identifies all three affected rows alongside distinct padded and unpadded accounts.
+- Example 8 raises a file-level `ValueError` with the side, path and `invalid UTF-8 at byte offset 45`. Larger inputs contain 1,000 multibyte records before a malformed continuation or a truncated sequence at EOF. The expected start offset, 32767, comes from searching the original bytes. Each damaged input is tested on both sides with an assertion that the matcher receives no calls. The CSV controls check malformed quoting, quoted multiline fields, record numbering and original LF, CRLF and CR text.
+
+### One-off checks
+
+- Before implementation, root discovery passed all 19 existing tests. The initial Slice A tests against the starting engine exposed five key-validation errors and two UTF-8 diagnostic failures. For the larger input the old diagnostic reported decoder positions 0–1.
+- Both Example 8 byte literals matched the contract byte for byte (56 bytes each). In a separate valid control, reconciling the left fixture with itself paired TX-801 and TX-802 with full coverage, 1500 cents per ledger and a zero difference. Calling the API with the malformed fixture on either side preserved both files' bytes.
+- A comparison with the starting HEAD verified the five-file scope and the approved Batch Slice B subsection byte for byte. The Git index matched HEAD.
+
+## Step 37 read-only review of Batch Slice A
+
+On Huawei, agy returned CLEAR on all five Step 36 files and the review integrity gate passed. The reviewer traced the distinct padded keys, individual quarantines for missing components, and file-relative UTF-8 diagnostics before matching. Step 36 records the 32-test implementation run.
+
+The reviewer noted a scaling limitation. The reader buffers bytes up to the next LF or end of file. A large CR-only input can put the entire file in that buffer before the reader splits it into lines. Peak memory and throughput remain unmeasured.
+
 ## Exact Next Atomic Step
 
-After the local Step 35 Example 5 checkpoint passes, start **Reconciliation Milestone 5** with one bounded local `codex` implementation and test run for **Batch Slice A** through `reconcile_csv`. Keep the headless Python harness. For each slice, run its deterministic Konsole gates with `GIT_PAGER=cat`, give read-only `agy` the complete candidate diff including new files, then make one reviewed local Git checkpoint with the normal hook. Start Slice B only after the Slice A checkpoint passes. Both slices are planned work.
-
-### Batch Slice A (Examples 6, 7 and 8 together)
-
-- In each declared key component, preserve leading and trailing U+0020 ASCII spaces on nonblank text for both pairing and duplicate detection. Before grouping, classify `""` and U+0020-only components as missing. Quarantine each affected row individually, name the missing component(s) and retain the raw text. The Milestone 5 direction clarifies the earlier whitespace question for this rule. Keep tabs and other Unicode whitespace distinct from U+0020 and from each other. Exercise padded and unpadded keys, repeated missing components on both sides, and tab and non-ASCII whitespace controls.
-- Decode UTF-8 strictly. The contract's 56-byte right fixture must identify the right input, UTF-8 and the zero-based file-relative byte offset 45. Add a larger fixture with the invalid byte beyond a decoder buffer and multibyte text in the valid prefix. Check the offset independently against the raw file bytes. Stop at file level before publishing any prefix rows or matches. The right total and full difference are unavailable, and the final parsed right count may remain unknown.
-- Run the 19 Example 1–5 regressions and the new slice checks together before review.
+After the Step 38 local Slice A checkpoint passes, implement and test the whole approved Batch Slice B below in one bounded local `codex` run through the public reconciliation API. Run root unittest discovery, including the existing Slice A tests and the updated quarantine assertion specified below. Leave the full Slice B diff unstaged for read-only `agy` review before its local Git checkpoint with the normal hook.
 
 ### Batch Slice B (Examples 9 and 10 and the full Step 20 USD profile together)
 

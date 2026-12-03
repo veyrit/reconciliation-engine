@@ -3,12 +3,13 @@
 import csv
 import re
 from collections import Counter
+from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
 from types import MappingProxyType
-from typing import Literal
+from typing import BinaryIO, Literal
 
-from .core import ACCOUNT_REF_FIELDS, TXN_ID_FIELDS, SourceRow
+from .core import TXN_ID_FIELDS, SourceRow
 
 
 _AMOUNT = re.compile(r"-?[0-9]+(?:\.([0-9]+))?")
@@ -40,6 +41,21 @@ def _check_headers(headers: list[str], source: str, key_fields: tuple[str, ...])
             raise ValueError(f"{source}: duplicate header {name!r} at columns {columns}")
 
 
+def _utf8_lines(stream: BinaryIO, source: str) -> Iterator[str]:
+    offset = 0
+    for block in stream:
+        # Binary iteration stops at LF. Split bare CR lines too, keeping the
+        # original terminators for the CSV reader and its quoted fields.
+        for line in block.splitlines(keepends=True):
+            try:
+                decoded = line.decode("utf-8")
+            except UnicodeDecodeError as error:
+                position = offset + error.start
+                raise ValueError(f"{source}: invalid UTF-8 at byte offset {position}") from error
+            offset += len(line)
+            yield decoded
+
+
 def read_ledger(
     path: str | Path,
     side: Literal["left", "right"],
@@ -48,8 +64,8 @@ def read_ledger(
     source = f"{side} input {path}"
     prefix = "L" if side == "left" else "R"
     try:
-        with Path(path).open(encoding="utf-8", newline="") as stream:
-            reader = csv.reader(stream, strict=True)
+        with Path(path).open("rb") as stream:
+            reader = csv.reader(_utf8_lines(stream, source), strict=True)
             headers = next(reader, [])
             _check_headers(headers, source, key_fields)
             rows = []
@@ -59,14 +75,10 @@ def read_ledger(
                 if len(values) != len(headers):
                     raise ValueError(f"{location}: expected {len(headers)} fields, got {len(values)}")
                 fields = dict(zip(headers, values, strict=True))
-                for name in key_fields:
-                    value = fields[name]
-                    if value.isspace() or (value == "" and key_fields != ACCOUNT_REF_FIELDS):
-                        raise ValueError(f"{location}: expected a nonblank {name}, got {value!r}")
                 if fields["currency"] != "USD":
                     raise ValueError(f"{location}: expected currency 'USD', got {fields['currency']!r}")
                 cents = _amount_cents(fields["amount"], location)
                 rows.append(SourceRow(ref, MappingProxyType(fields), cents))
             return rows
-    except (OSError, UnicodeDecodeError, csv.Error) as error:
+    except (OSError, csv.Error) as error:
         raise ValueError(f"{source}: {error}") from error
