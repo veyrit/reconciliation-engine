@@ -2,9 +2,12 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from itertools import chain
+from typing import Literal
 
 
 TXN_ID_FIELDS = ("txn_id",)
+ACCOUNT_REF_FIELDS = ("account", "ref")
 
 
 @dataclass(frozen=True)
@@ -55,17 +58,21 @@ class Reconciliation:
         return left - right
 
 
-def _group_rows(
+def _partition_rows(
     rows: Iterable[SourceRow], key_fields: tuple[str, ...]
-) -> dict[tuple[str, ...], list[SourceRow]]:
+) -> tuple[dict[tuple[str, ...], list[SourceRow]], list[SourceRow]]:
     groups: dict[tuple[str, ...], list[SourceRow]] = {}
+    incomplete = []
     for row in rows:
         key = tuple(row.fields[name] for name in key_fields)
+        if key_fields == ACCOUNT_REF_FIELDS and "" in key:
+            incomplete.append(row)
+            continue
         group = groups.setdefault(key, [])
         if group and key_fields == TXN_ID_FIELDS:
             raise ValueError(f"duplicate txn_id {key[0]!r} in {group[0].ref} and {row.ref}")
         group.append(row)
-    return groups
+    return groups, incomplete
 
 
 def _quarantine_disposition(left_count: int, right_count: int) -> str:
@@ -81,10 +88,20 @@ def _quarantine_disposition(left_count: int, right_count: int) -> str:
     return f"Quarantine, duplicate key on {repeated} ({left_count} left, {right_count} right)"
 
 
-def _require_amount(row: SourceRow) -> int:
-    if row.amount_cents is None:
+def _quarantine_row(
+    txn_id: str | tuple[str, ...], row: SourceRow, side: Literal["left", "right"], disposition: str
+) -> Outcome:
+    amount = row.amount_cents
+    if amount is None:
         raise ValueError(f"{row.ref}: missing amount requires a unique matched pair")
-    return row.amount_cents
+    if side == "left":
+        left, right, contribution = row, None, amount
+    else:
+        left, right, contribution = None, row, -amount
+    return Outcome(
+        txn_id, left, right, disposition,
+        pair_difference_cents=None, contribution_cents=contribution,
+    )
 
 
 def _pair_rows(txn_id: str | tuple[str, ...], left: SourceRow, right: SourceRow) -> Outcome:
@@ -103,11 +120,13 @@ def _pair_rows(txn_id: str | tuple[str, ...], left: SourceRow, right: SourceRow)
     )
 
 
-def _ledger_amounts(groups: Iterable[list[SourceRow]]) -> tuple[int, tuple[int, int]]:
+def _ledger_amounts(
+    groups: Iterable[list[SourceRow]], incomplete: list[SourceRow]
+) -> tuple[int, tuple[int, int]]:
     subtotal = usable = total = 0
-    for group in groups:
-        total += len(group)
-        for row in group:
+    for rows in chain(groups, (incomplete,)):
+        total += len(rows)
+        for row in rows:
             if row.amount_cents is not None:
                 subtotal += row.amount_cents
                 usable += 1
@@ -119,9 +138,15 @@ def compare_rows(
     right_rows: Iterable[SourceRow],
     key_fields: tuple[str, ...] = TXN_ID_FIELDS,
 ) -> Reconciliation:
-    left = _group_rows(left_rows, key_fields)
-    right = _group_rows(right_rows, key_fields)
+    left, incomplete_left = _partition_rows(left_rows, key_fields)
+    right, incomplete_right = _partition_rows(right_rows, key_fields)
     outcomes = []
+    for side, rows in (("left", incomplete_left), ("right", incomplete_right)):
+        for row in rows:
+            key = tuple(row.fields[name] for name in key_fields)
+            missing = " and ".join(name for name in key_fields if row.fields[name] == "")
+            outcomes.append(_quarantine_row(key, row, side, f"Quarantine, missing {missing}"))
+
     for key in sorted(left.keys() | right.keys()):
         left_group = left.get(key, ())
         right_group = right.get(key, ())
@@ -133,18 +158,12 @@ def compare_rows(
 
         disposition = _quarantine_disposition(left_count, right_count)
         for row in left_group:
-            outcomes.append(Outcome(
-                txn_id, row, None, disposition,
-                pair_difference_cents=None, contribution_cents=_require_amount(row),
-            ))
+            outcomes.append(_quarantine_row(txn_id, row, "left", disposition))
         for row in right_group:
-            outcomes.append(Outcome(
-                txn_id, None, row, disposition,
-                pair_difference_cents=None, contribution_cents=-_require_amount(row),
-            ))
+            outcomes.append(_quarantine_row(txn_id, row, "right", disposition))
 
-    left_subtotal, left_coverage = _ledger_amounts(left.values())
-    right_subtotal, right_coverage = _ledger_amounts(right.values())
+    left_subtotal, left_coverage = _ledger_amounts(left.values(), incomplete_left)
+    right_subtotal, right_coverage = _ledger_amounts(right.values(), incomplete_right)
     return Reconciliation(
         outcomes=tuple(outcomes),
         left_known_subtotal_cents=left_subtotal,

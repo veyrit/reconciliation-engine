@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Automated engine verification covers Examples 1 through 3. Examples 4 through 10 and the full USD profile await end-to-end verification. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and manifest output and throughput also await verification.
+Automated engine verification covers Examples 1 through 4. Examples 5 through 10 and the full USD profile await end-to-end verification. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and manifest output and throughput also await verification.
 
 ## Known Edge Cases
 
@@ -135,8 +135,33 @@ Examples 4 through 10, configurable tolerance and the remaining exception rules 
 
 The Huawei operator reported a CLEAR static review of all seven Step 27 changes. The reviewer traced the six Example 3 rows, checked how missing amounts affect coverage and full totals, and reviewed compatibility with the Example 1 and 2 callers. The review integrity gate passed. The eleven-test execution is recorded under Step 27.
 
+## Step 30 Example 4 reconciliation
+
+Step 30 began on a clean `main` at the Step 29 HEAD `e1edffb85af22e46fa2ed0afbea68734473f21fc`.
+
+With `key_fields=("account", "ref")`, the core checks for zero-length components before grouping. Each incomplete row with a usable USD amount receives its own quarantine outcome naming the missing fields. The outcome retains the ordered tuple and the original row on its input side. Its counterpart and pair difference are `None`. The row contributes its amount on the left or its negated amount on the right and counts once toward its own ledger's subtotal and coverage.
+
+### Permanent tests
+
+On Python 3.13.18, `python3.13 -m unittest discover -v` from the repository root passed all 15 tests. The four Example 4 methods check dispositions, pair differences, signed contributions, subtotals, coverage and full totals through the public API. They account for each source reference, parsed amount and original field mapping exactly once on its side.
+
+- On the contract fixture, L1 and R2 each received `Quarantine, missing ref` and contributed +750 and -750 cents respectively. L2 and R1 paired on `("OPER", "R-11")` with a zero difference. Both ledgers totaled 1750 cents (2 of 2). The ledger difference and sum of contributions were zero.
+- Repeated incomplete rows gave five individual quarantines, including four identical records and a right credit of -25 cents that contributed +25. The totals were 1500 cents left (2 of 2) and 1475 right (3 of 3). An incomplete right row with an empty amount raised `ValueError`.
+- Empty accounts and tuples with both components empty gave four individual quarantines. The latter named both `account` and `ref`. The totals were -125 and 75 cents (2 of 2 on each side). Adding a complete pair with a missing left amount gave a linked exception at L3 and R3, left coverage of 2 of 3 and a full right total of 125 cents (3 of 3). The full left total and ledger difference were `None`. Removing the right `account` header raised a right-input error naming that header.
+- Independent row and column permutations preserved two missing-ref quarantines, three duplicate-key quarantines (2 left, 1 right) and a unique pair contributing +3 cents. The references followed the moved rows. Totals were 2328 cents left (4 of 4) and 2200 right (3 of 3), a difference of +128 cents.
+
+### One-off checks
+
+- Both Example 4 CSV fixtures matched their respective contract blocks byte for byte, including the final LF (63 bytes each).
+- Temporary calls checked both input sides for absent key headers, a duplicate header, a short row, invalid or excess-precision amounts, missing or unsupported currency, and the existing whitespace-only key guards. Empty amounts on incomplete, duplicate or unmatched rows, a pair with two empty amounts, blank default transaction IDs and an unsupported key declaration also raised the expected errors.
+- A temporary run retained padded nonempty key components verbatim in the incomplete and paired outcomes. Both input files retained their original bytes. The full totals were 775 and 799 cents, a difference of -24 cents.
+
+## Step 31 read-only review
+
+On Huawei, agy returned CLEAR after reviewing all seven Step 30 changes. It traced the two individual missing-ref quarantines and the one complete pair, including their signed contributions and ledger totals. The review integrity check passed. The operator's fifteen-test run is recorded under Step 30.
+
 ## Exact Next Atomic Step
 
-After the local Example 3 checkpoint passes, implement and test Example 4 using the ordered key (account, ref). Check for zero-length components before grouping. Quarantine L1 and R2 separately for their missing ref, retaining the original fields and the contributions of +7.50 USD and -7.50 USD. Pair L2 with R1 on (OPER, R-11). Verify all four rows once, full totals of 17.50 USD per ledger, and a ledger difference of 0.00 USD. Preserve the eleven Example 1 through 3 regression tests.
+After the local Example 4 checkpoint passes, implement and test both cases in contract Example 5 through the existing public entry point. Use the same valid left ledger for both runs. In case A, report a file-level error identifying the right input and the missing required amount header. In case B, identify the right input and both occurrences of the duplicate amount header at columns 2 and 3 (one-based). Stop before matching in each case. Neither row receives a disposition. The right total and ledger difference are unavailable, and a reader that stops at the header may leave the parsed right row count unknown. Preserve the fifteen Example 1 through 4 regression tests.
 
 Use bounded local codex CLI prompts for vertical milestones, read-only agy CLI diff audits, and deterministic Konsole pass/fail gates. Deliver short Konsole scripts inline with GIT_PAGER=cat.

@@ -8,7 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Literal
 
-from .core import TXN_ID_FIELDS, SourceRow
+from .core import ACCOUNT_REF_FIELDS, TXN_ID_FIELDS, SourceRow
 
 
 _AMOUNT = re.compile(r"-?[0-9]+(?:\.([0-9]+))?")
@@ -58,7 +58,7 @@ def read_ledger(
                 fields = dict(zip(headers, values, strict=True))
                 for name in key_fields:
                     value = fields[name]
-                    if not value or value.isspace():
+                    if value.isspace() or (value == "" and key_fields != ACCOUNT_REF_FIELDS):
                         raise ValueError(f"{location}: expected a nonblank {name}, got {value!r}")
                 if fields["currency"] != "USD":
                     raise ValueError(f"{location}: expected currency 'USD', got {fields['currency']!r}")
