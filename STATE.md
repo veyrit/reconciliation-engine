@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. The Huawei gates verified workbook and JSON audit manifest export for Example 1 in Step 45, Example 2 in Step 48, Example 3 in Step 51 and the fully priced Example 4 in Step 54. Step 57 verified that Example 5’s two right-header failures produced no export and that its valid control produced a schema v1 workbook and manifest. Step 60 verified Examples 6 through 8, priced incomplete scalar keys and the OOXML escape guard. Step 61 recorded a CLEAR static review of Export Batch A. Step 64 recovery verified Export Batch B against Examples 9 and 10 and the first USD profile. The fresh read-only review of all ten corrected paths returned CLEAR. The Step 66 CLI checks are recorded below. The 100,000-row throughput and peak-memory measurements remain pending.
+Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. The Huawei gates verified workbook and JSON audit manifest export for Example 1 in Step 45, Example 2 in Step 48, Example 3 in Step 51 and the fully priced Example 4 in Step 54. Step 57 verified that Example 5’s two right-header failures produced no export and that its valid control produced a schema v1 workbook and manifest. Step 60 verified Examples 6 through 8, priced incomplete scalar keys and the OOXML escape guard. Step 61 recorded a CLEAR static review of Export Batch A. Step 64 recovery verified Export Batch B against Examples 9 and 10 and the first USD profile. The fresh read-only review of all ten corrected paths returned CLEAR. The Step 66 CLI checks are recorded below. The Step 67 local throughput, peak RSS and writer decision are recorded below.
 
 ## Known Edge Cases
 
@@ -454,12 +454,28 @@ including the 141 Step 65 methods. Separate subprocess checks reopened workbooks
 verified signed outcomes, input and workbook SHA-256 values, checked calendar diagnostics,
 and checked exit codes and the entire fixture directory after failures.
 
+## Step 67 — Milestone 7, Slice 2
+
+Starting checkpoint: `44df6792639671c4d692f49afa26b2a0cc67f493`. The deterministic synthetic workload has 100,000 data rows
+per side. Each trial runs the real schema v4 CLI in a fresh process. Three wall-clock
+and peak RSS observations per writer appear in `benchmarks/step67-results.json`.
+Baseline median: 65.203 s, 3,067.3 input rows/s, 1197.4 MiB peak RSS. Candidate median: 57.883 s, 3,455.3 input rows/s, 378.3 MiB peak RSS.
+The measured write-only path was selected. The comparing rule, raw observations, input digests, per-trial artifact
+digests, semantic checks and interpreter details are recorded with the results.
+
+The baseline passed 152 discovery methods. The experiment passed 159
+methods including all 152. Both were checked against reopened full/legacy artifacts, and
+the experiment also passed the write-only formatting, bounds and failure-cleanup gates.
+The timing excludes fixture generation and independent reopening. RSS is the peak of the
+CLI process. Worksheet spools use temporary storage; total system memory and disk usage
+were outside the timed comparison. The measurements describe this workload on this host.
+
+Reproduce a run using the generate, trial and verify commands in `benchmarks/throughput_100k.py`.
+Use the Step 66 commit for the baseline. The results name the SHA-256 of the exact
+writer that was evaluated; a candidate below threshold remains in the private run directory.
+
 ## Exact Next Atomic Step
 
-Milestone 7, Slice 2: benchmark an explicitly sized, reproducible synthetic pair (100,000 data
-rows per side). Record the seed and mix, environment, wall-clock time and peak RSS for comparable
-fresh processes. Measure the current end-to-end CLI first. Evaluate openpyxl Workbook(write_only=True)
-and styled WriteOnlyCell headers in export.py over the existing openpyxl-free SheetRows generators.
-Reopen and compare schema v4 contents, verify the file hashes per run and rerun publication and
-OOXML safeguards. Retain the new path only if the measurements show a material benefit and all
-correctness checks pass. Runtime, memory and improvement are pending measurement.
+After the guarded local checkpoint passes, close Milestone 7 and carry its commit and
+measured results into the next milestone handoff. Hosted CI, the fresh Debian verification
+and release-wide checks remain separately pending.

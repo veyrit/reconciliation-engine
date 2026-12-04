@@ -1,0 +1,452 @@
+{
+  "baseline_commit": "44df6792639671c4d692f49afa26b2a0cc67f493",
+  "baseline_test_count": 152,
+  "baseline_writer_sha256": "d054c7855afa5633945f2adea0d5d9867eaf036e222c900ab40870b75101079a",
+  "benchmark_sha256": "a85d8246094bdd5b815abadd03f0e150063ab1ed8c59418c1ccb6dbf20f8f0c5",
+  "candidate_patch_sha256": "a67ba6a63100a99db9ef2458403e11072c27f0298a8cc93a251ebff692b74256",
+  "candidate_test_count": 159,
+  "candidate_writer_sha256": "39dfdf456ee00e4956926e05ec2cfd623aad17a04a79739fe79c3fb67ef3f6d2",
+  "decision": {
+    "adopt": true,
+    "metrics": {
+      "peak_rss_kib": {
+        "baseline_median": 1226152,
+        "candidate_median": 387396,
+        "pairs_improved": 3,
+        "reduction_percent": 68.40554841487841
+      },
+      "wall_seconds": {
+        "baseline_median": 65.203354068,
+        "candidate_median": 57.882709645,
+        "pairs_improved": 2,
+        "reduction_percent": 11.227404675172638
+      }
+    },
+    "policy": {
+      "maximum_other_median_regression_percent": 10,
+      "minimum_improving_pairs": 2,
+      "paired_slots_zero_based": [
+        [
+          0,
+          1
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          4,
+          5
+        ]
+      ],
+      "required_median_reduction_percent": 20
+    },
+    "qualifying_metrics": [
+      "peak_rss_kib"
+    ]
+  },
+  "environment": {
+    "cpu_model": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "et_xmlfile": "2.0.0",
+    "kernel": "7.3.6-2-default",
+    "logical_cpus_available": 12,
+    "lxml": null,
+    "machine": "x86_64",
+    "openpyxl": "3.1.5",
+    "openpyxl_using_lxml": false,
+    "python": "3.13.18",
+    "system": "Linux",
+    "system_ram_kib": 16085644
+  },
+  "evaluation_harness_sha256": "c32969d238f3fb6fb2b619220f5ddd12638c9daf40fb5f266cd9fa0ec1db8c09",
+  "first_baseline_harness_sha256": "b4159d94ab2f5eafbf6f8955fc2cbbbb6b62ab8602c982837ef32921786031a1",
+  "input_rows_total": 200000,
+  "input_sha256": {
+    "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+    "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+  },
+  "method": {
+    "cache_policy": "each input re-read and hashed immediately before every timed CLI; no OS cache flush",
+    "excluded": [
+      "fixture creation",
+      "independent reopen/verification",
+      "review"
+    ],
+    "peak_rss_unit": "KiB, Linux CLI process only",
+    "profile": "full (schema v4)",
+    "replicates_per_variant": 3,
+    "schedule": [
+      "baseline",
+      "candidate",
+      "candidate",
+      "baseline",
+      "baseline",
+      "candidate"
+    ],
+    "temp_storage": "same private local filesystem for both variants",
+    "throughput_unit": "input rows per second, both sides combined",
+    "timed_operation": "fresh CLI start through completed export",
+    "wall_clock_unit": "seconds"
+  },
+  "rows_per_side": 100000,
+  "schema_version": 1,
+  "small_artifact_reference_sha256": "c655336eb7ca13e49abae49131a711fd975b82b85b69d0e48062c9607611ed6e",
+  "small_guard_script_sha256": "a86e30223116a49b967daedfc08f4ce7621fbdaeba2e42779434901fde66880e",
+  "trials": [
+    {
+      "metrics": {
+        "finished_utc": "2026-12-04T18:45:01.427473+00:00",
+        "input_rows_per_second": 5653.9326657886995,
+        "input_rows_total": 200000,
+        "peak_rss_kib": 1226152,
+        "rows_per_side": 100000,
+        "started_utc": "2026-12-04T18:44:26.053850+00:00",
+        "wall_seconds": 35.373608393
+      },
+      "proof": {
+        "input_sha256": {
+          "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+          "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+        },
+        "manifest_semantic_sha256": "ee047a8c2243fe7c098e1275d3d6a1c12ed25f51b8dfb6ba75d3db177efb49cd",
+        "manifest_sha256": "b3278165daa880d2a7193715c2d40ec496c4633132b634ad13b2a51088d75583",
+        "summary": {
+          "currency": "USD",
+          "ledger_difference_cents": null,
+          "left_known_subtotal_cents": 38991063700,
+          "left_row_count": 100000,
+          "left_total_cents": null,
+          "left_usable_row_count": 99000,
+          "outcome_count": 104000,
+          "right_known_subtotal_cents": 39490748501,
+          "right_row_count": 100000,
+          "right_total_cents": 39490748501,
+          "right_usable_row_count": 100000,
+          "tolerance_cents": 2
+        },
+        "workbook_semantic_sha256": "2f7e05be1a0f60dad4a7b5baa2824a443a2a975f8227e23122616df45e33a44a",
+        "workbook_sha256": "ded32b511a586e3a665cafcfbe01364dcc6e616aceec7370a3d3bcff5d759f0f",
+        "workload": {
+          "fixture_version": 1,
+          "input_sha256": {
+            "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+            "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+          },
+          "options": [
+            "--key-field",
+            "account",
+            "--key-field",
+            "ref",
+            "--tolerance-cents",
+            "2",
+            "--date-field",
+            "posted_on"
+          ],
+          "rows_per_side": 100000,
+          "seed": 671903
+        }
+      },
+      "slot": 0,
+      "variant": "baseline"
+    },
+    {
+      "metrics": {
+        "finished_utc": "2026-12-04T19:07:22.811291+00:00",
+        "input_rows_per_second": 3460.8372683276875,
+        "input_rows_total": 200000,
+        "peak_rss_kib": 387068,
+        "rows_per_side": 100000,
+        "started_utc": "2026-12-04T19:06:25.021784+00:00",
+        "wall_seconds": 57.789484016
+      },
+      "proof": {
+        "input_sha256": {
+          "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+          "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+        },
+        "manifest_semantic_sha256": "ee047a8c2243fe7c098e1275d3d6a1c12ed25f51b8dfb6ba75d3db177efb49cd",
+        "manifest_sha256": "9039ddc0e8ccb7c3df0b07914f86c39ab12874da97ff435df61fd943a2e1a218",
+        "summary": {
+          "currency": "USD",
+          "ledger_difference_cents": null,
+          "left_known_subtotal_cents": 38991063700,
+          "left_row_count": 100000,
+          "left_total_cents": null,
+          "left_usable_row_count": 99000,
+          "outcome_count": 104000,
+          "right_known_subtotal_cents": 39490748501,
+          "right_row_count": 100000,
+          "right_total_cents": 39490748501,
+          "right_usable_row_count": 100000,
+          "tolerance_cents": 2
+        },
+        "workbook_semantic_sha256": "2f7e05be1a0f60dad4a7b5baa2824a443a2a975f8227e23122616df45e33a44a",
+        "workbook_sha256": "e272ff98dfe62ecd9b26402069a5e4ef411e7e407a855728afa99d1fd936030f",
+        "workload": {
+          "fixture_version": 1,
+          "input_sha256": {
+            "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+            "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+          },
+          "options": [
+            "--key-field",
+            "account",
+            "--key-field",
+            "ref",
+            "--tolerance-cents",
+            "2",
+            "--date-field",
+            "posted_on"
+          ],
+          "rows_per_side": 100000,
+          "seed": 671903
+        }
+      },
+      "slot": 1,
+      "variant": "candidate"
+    },
+    {
+      "metrics": {
+        "finished_utc": "2026-12-04T19:09:38.471856+00:00",
+        "input_rows_per_second": 3440.2962805037055,
+        "input_rows_total": 200000,
+        "peak_rss_kib": 387396,
+        "rows_per_side": 100000,
+        "started_utc": "2026-12-04T19:08:40.337309+00:00",
+        "wall_seconds": 58.13452787
+      },
+      "proof": {
+        "input_sha256": {
+          "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+          "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+        },
+        "manifest_semantic_sha256": "ee047a8c2243fe7c098e1275d3d6a1c12ed25f51b8dfb6ba75d3db177efb49cd",
+        "manifest_sha256": "c584598885c77ee45a62020375cadf20d3772a34ffdcef8d3606f51c9e49dcd8",
+        "summary": {
+          "currency": "USD",
+          "ledger_difference_cents": null,
+          "left_known_subtotal_cents": 38991063700,
+          "left_row_count": 100000,
+          "left_total_cents": null,
+          "left_usable_row_count": 99000,
+          "outcome_count": 104000,
+          "right_known_subtotal_cents": 39490748501,
+          "right_row_count": 100000,
+          "right_total_cents": 39490748501,
+          "right_usable_row_count": 100000,
+          "tolerance_cents": 2
+        },
+        "workbook_semantic_sha256": "2f7e05be1a0f60dad4a7b5baa2824a443a2a975f8227e23122616df45e33a44a",
+        "workbook_sha256": "dc4c0a9883e053763cc1b25c6de4e35a2146aa23a6bee843d68037f6a84e7ee5",
+        "workload": {
+          "fixture_version": 1,
+          "input_sha256": {
+            "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+            "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+          },
+          "options": [
+            "--key-field",
+            "account",
+            "--key-field",
+            "ref",
+            "--tolerance-cents",
+            "2",
+            "--date-field",
+            "posted_on"
+          ],
+          "rows_per_side": 100000,
+          "seed": 671903
+        }
+      },
+      "slot": 2,
+      "variant": "candidate"
+    },
+    {
+      "metrics": {
+        "finished_utc": "2026-12-04T19:12:01.134864+00:00",
+        "input_rows_per_second": 3048.9752685688227,
+        "input_rows_total": 200000,
+        "peak_rss_kib": 1226568,
+        "rows_per_side": 100000,
+        "started_utc": "2026-12-04T19:10:55.539035+00:00",
+        "wall_seconds": 65.595809209
+      },
+      "proof": {
+        "input_sha256": {
+          "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+          "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+        },
+        "manifest_semantic_sha256": "ee047a8c2243fe7c098e1275d3d6a1c12ed25f51b8dfb6ba75d3db177efb49cd",
+        "manifest_sha256": "7f998e67fe3c58d6084d9c62a260f14a3d1d65125b32aafc4d89e4af649b2f2a",
+        "summary": {
+          "currency": "USD",
+          "ledger_difference_cents": null,
+          "left_known_subtotal_cents": 38991063700,
+          "left_row_count": 100000,
+          "left_total_cents": null,
+          "left_usable_row_count": 99000,
+          "outcome_count": 104000,
+          "right_known_subtotal_cents": 39490748501,
+          "right_row_count": 100000,
+          "right_total_cents": 39490748501,
+          "right_usable_row_count": 100000,
+          "tolerance_cents": 2
+        },
+        "workbook_semantic_sha256": "2f7e05be1a0f60dad4a7b5baa2824a443a2a975f8227e23122616df45e33a44a",
+        "workbook_sha256": "2c25a4afc61d3db229ace6b398ea94eaa4868d565bed8966959b9e4e36663d6d",
+        "workload": {
+          "fixture_version": 1,
+          "input_sha256": {
+            "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+            "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+          },
+          "options": [
+            "--key-field",
+            "account",
+            "--key-field",
+            "ref",
+            "--tolerance-cents",
+            "2",
+            "--date-field",
+            "posted_on"
+          ],
+          "rows_per_side": 100000,
+          "seed": 671903
+        }
+      },
+      "slot": 3,
+      "variant": "baseline"
+    },
+    {
+      "metrics": {
+        "finished_utc": "2026-12-04T19:14:22.890378+00:00",
+        "input_rows_per_second": 3067.3268708143723,
+        "input_rows_total": 200000,
+        "peak_rss_kib": 1225804,
+        "rows_per_side": 100000,
+        "started_utc": "2026-12-04T19:13:17.687001+00:00",
+        "wall_seconds": 65.203354068
+      },
+      "proof": {
+        "input_sha256": {
+          "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+          "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+        },
+        "manifest_semantic_sha256": "ee047a8c2243fe7c098e1275d3d6a1c12ed25f51b8dfb6ba75d3db177efb49cd",
+        "manifest_sha256": "b8aad91d3144cfa866ec9167023ae400e648d4b396aa18c63ad4a0feb16969bd",
+        "summary": {
+          "currency": "USD",
+          "ledger_difference_cents": null,
+          "left_known_subtotal_cents": 38991063700,
+          "left_row_count": 100000,
+          "left_total_cents": null,
+          "left_usable_row_count": 99000,
+          "outcome_count": 104000,
+          "right_known_subtotal_cents": 39490748501,
+          "right_row_count": 100000,
+          "right_total_cents": 39490748501,
+          "right_usable_row_count": 100000,
+          "tolerance_cents": 2
+        },
+        "workbook_semantic_sha256": "2f7e05be1a0f60dad4a7b5baa2824a443a2a975f8227e23122616df45e33a44a",
+        "workbook_sha256": "8fb4fe8c0bbcb880ea5a9e07ad9bf1a6ff071b65f8a284166fec9f4e720a4a85",
+        "workload": {
+          "fixture_version": 1,
+          "input_sha256": {
+            "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+            "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+          },
+          "options": [
+            "--key-field",
+            "account",
+            "--key-field",
+            "ref",
+            "--tolerance-cents",
+            "2",
+            "--date-field",
+            "posted_on"
+          ],
+          "rows_per_side": 100000,
+          "seed": 671903
+        }
+      },
+      "slot": 4,
+      "variant": "baseline"
+    },
+    {
+      "metrics": {
+        "finished_utc": "2026-12-04T19:16:38.615117+00:00",
+        "input_rows_per_second": 3455.2632595574473,
+        "input_rows_total": 200000,
+        "peak_rss_kib": 387524,
+        "rows_per_side": 100000,
+        "started_utc": "2026-12-04T19:15:40.732388+00:00",
+        "wall_seconds": 57.882709645
+      },
+      "proof": {
+        "input_sha256": {
+          "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+          "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+        },
+        "manifest_semantic_sha256": "ee047a8c2243fe7c098e1275d3d6a1c12ed25f51b8dfb6ba75d3db177efb49cd",
+        "manifest_sha256": "23749f1919cafb0ddf0f3e7536431ea39c7397b93b9a66ff1dbfabd0783eebac",
+        "summary": {
+          "currency": "USD",
+          "ledger_difference_cents": null,
+          "left_known_subtotal_cents": 38991063700,
+          "left_row_count": 100000,
+          "left_total_cents": null,
+          "left_usable_row_count": 99000,
+          "outcome_count": 104000,
+          "right_known_subtotal_cents": 39490748501,
+          "right_row_count": 100000,
+          "right_total_cents": 39490748501,
+          "right_usable_row_count": 100000,
+          "tolerance_cents": 2
+        },
+        "workbook_semantic_sha256": "2f7e05be1a0f60dad4a7b5baa2824a443a2a975f8227e23122616df45e33a44a",
+        "workbook_sha256": "f504df1083ead2fa778e88995be23bf1a127734796c2b087b7ed41b7992b82f7",
+        "workload": {
+          "fixture_version": 1,
+          "input_sha256": {
+            "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+            "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+          },
+          "options": [
+            "--key-field",
+            "account",
+            "--key-field",
+            "ref",
+            "--tolerance-cents",
+            "2",
+            "--date-field",
+            "posted_on"
+          ],
+          "rows_per_side": 100000,
+          "seed": 671903
+        }
+      },
+      "slot": 5,
+      "variant": "candidate"
+    }
+  ],
+  "workload": {
+    "fixture_version": 1,
+    "input_sha256": {
+      "left": "0f359ba8c09433e5e2d8e49b74a45871342e04af1202580e3ff3c71217dfb85d",
+      "right": "92687b1baf55d524f4a02c996a2f2a0d362371fe56f43b1ac898fb3abea591ee"
+    },
+    "options": [
+      "--key-field",
+      "account",
+      "--key-field",
+      "ref",
+      "--tolerance-cents",
+      "2",
+      "--date-field",
+      "posted_on"
+    ],
+    "rows_per_side": 100000,
+    "seed": 671903
+  }
+}

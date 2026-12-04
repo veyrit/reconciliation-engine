@@ -2,17 +2,22 @@
 
 import json
 import re
-from collections.abc import Iterable
 from contextlib import ExitStack, closing
+from datetime import UTC, datetime
 from hashlib import file_digest
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from openpyxl import Workbook
-from openpyxl.cell import Cell
+from openpyxl.cell import Cell, WriteOnlyCell
 from openpyxl.styles import Font, PatternFill
-from openpyxl.worksheet.worksheet import Worksheet
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet._write_only import WriteOnlyWorksheet
+from openpyxl.worksheet._writer import WorksheetWriter
+from openpyxl.worksheet.dimensions import SheetDimension
+from openpyxl.writer.excel import ExcelWriter
 
 from .core import (
     ACCOUNT_REF_FIELDS, TXN_ID_FIELDS, Diagnostic, Outcome, Reconciliation, SourceRow,
@@ -20,7 +25,7 @@ from .core import (
 )
 from .csv_input import _amount_cents
 from .export_rows import (
-    CellValue, _integer, _key_values, _summary, diagnostic_record, project_full, worksheets,
+    CellValue, SheetRows, _integer, _key_values, _summary, diagnostic_record, project_full, worksheets,
 )
 
 
@@ -33,20 +38,23 @@ _LOSSY_TEXT = re.compile(r"[\x00-\x08\x0b-\x1f\ud800-\udfff\ufffe\uffff]")
 _OOXML_ESCAPE = re.compile(r"_x[0-9A-Fa-f]{4}_")
 
 
-def _text(sheet: Worksheet, value: str) -> Cell:
+def _text(sheet: WriteOnlyWorksheet, value: str) -> str | Cell:
     if not isinstance(value, str) or not value or _LOSSY_TEXT.search(value):
         raise ValueError(f"{sheet.title} contains text that cannot round-trip through XLSX")
     if token := _OOXML_ESCAPE.search(value):
         raise ValueError(f"{sheet.title} contains the literal OOXML escape {token[0]!r}")
     if len(value.encode("utf-16-le")) > 2 * 32767:
         raise ValueError(f"{sheet.title} contains text longer than 32767 UTF-16 code units")
-    cell = Cell(sheet, value=value)
-    # openpyxl infers formulas and Excel errors from some strings at assignment.
+    # Let append bind ordinary strings once. Force formula- and error-like
+    # text to a string cell with valid coordinates until append positions it.
+    if type(value) is str and not value.startswith(("=", "#")):
+        return value
+    cell = WriteOnlyCell(sheet, value=value)
     cell.data_type = "s"
     return cell
 
 
-def _cell(sheet: Worksheet, value: CellValue) -> Cell | int | bool | None:
+def _cell(sheet: WriteOnlyWorksheet, value: CellValue) -> Cell | CellValue:
     if value is None or value == "":
         return None
     if isinstance(value, str):
@@ -56,19 +64,19 @@ def _cell(sheet: Worksheet, value: CellValue) -> Cell | int | bool | None:
     return _integer(value, sheet.title)
 
 
-def _append_row(sheet: Worksheet, values: Iterable[CellValue]) -> None:
-    sheet.append(_cell(sheet, value) for value in values)
-
-
-def _header(sheet: Worksheet, names: tuple[str, ...], widths: tuple[int, ...]) -> None:
-    _append_row(sheet, names)
+def _header_cells(sheet: WriteOnlyWorksheet, table: SheetRows) -> list[Cell]:
+    sheet.freeze_panes = "A2"
     font = Font(bold=True, color="FFFFFF")
     fill = PatternFill("solid", fgColor="274762")
-    for cell, width in zip(sheet[1], widths, strict=True):
+    cells = []
+    for col, (name, width) in enumerate(zip(table.headers, table.widths, strict=True), 1):
+        sheet.column_dimensions[get_column_letter(col)].width = width
+        value = _cell(sheet, name)
+        cell = value if isinstance(value, Cell) else WriteOnlyCell(sheet, value=value)
         cell.font = font
         cell.fill = fill
-        sheet.column_dimensions[cell.column_letter].width = width
-    sheet.freeze_panes = "A2"
+        cells.append(cell)
+    return cells
 
 
 def _check_source_rows(result: Reconciliation, diagnostics: list[Diagnostic]) -> None:
@@ -201,24 +209,67 @@ def _project_legacy(result: Reconciliation) -> dict:
     return {"schema_version": 1}
 
 
+class _DraftSheetWriter(WorksheetWriter):
+    """The openpyxl 3.1.5 streaming writer with a known extent and a draft-owned XML file."""
+
+    def __init__(self, sheet: WriteOnlyWorksheet, path: Path, dimension: str) -> None:
+        self.dimension = SheetDimension(ref=dimension)
+        super().__init__(sheet, str(path))
+
+    def write_dimensions(self) -> None:
+        # Read-only clients use this leading element to pad trailing blanks.
+        self.xf.send(self.dimension.to_tree())
+
+    def cleanup(self) -> None:
+        # The default writer registers process-wide tempfiles. This part belongs
+        # to the export draft, whose rollback also covers interrupted archiving.
+        Path(self.out).unlink()
+
+
+def _write_sheet(sheet: WriteOnlyWorksheet, table: SheetRows, count: int, part: Path) -> None:
+    header = _header_cells(sheet, table)
+    dimension = f"A1:{get_column_letter(len(header))}{count + 1}"
+    with closing(_DraftSheetWriter(sheet, part, dimension)) as writer:
+        sheet._writer = writer
+        writer.write_top()
+        try:
+            sheet.append(header)
+            written = 0
+            for written, values in enumerate(table.rows, 1):
+                if written > _MAX_DATA_ROWS:
+                    raise ValueError(f"{table.title} exceeds the XLSX worksheet row limit")
+                # Validate one row before handing it to the open XML stream.
+                sheet.append([_cell(sheet, value) for value in values])
+            if written != count:
+                raise ValueError(f"{table.title} row count disagrees with its worksheet dimension")
+            sheet.close()
+        finally:
+            # On failure unwind sheetData before closing the outer worksheet XML.
+            if sheet._rows is not None:
+                sheet._rows.close()
+
+
 def _write_workbook(path: Path, result: Reconciliation, manifest: dict) -> None:
-    tables = list(worksheets(result, manifest))
-    for table in tables:
-        if table.count > _MAX_DATA_ROWS:
+    plan = []
+    for table in worksheets(result, manifest):
+        count = table.count
+        if manifest["schema_version"] != 4 and table.title == "Source rows":
+            # Legacy coverage can be caller-supplied. Size the XML from the actual rows.
+            count = sum((item.left is not None) + (item.right is not None) for item in result.outcomes)
+        if max(count, table.count) > _MAX_DATA_ROWS:
             raise ValueError(f"{table.title} exceeds the XLSX worksheet row limit")
         if len(table.headers) > _MAX_COLUMNS:
             raise ValueError(f"{table.title} exceeds the XLSX worksheet column limit")
-    with closing(Workbook()) as book:
-        book.remove(book.active)
-        for table in tables:
-            sheet = book.create_sheet(table.title)
-            _header(sheet, table.headers, table.widths)
-            for number, values in enumerate(table.rows, 1):
-                # Legacy callers can supply their own coverage counts.
-                if number > _MAX_DATA_ROWS:
-                    raise ValueError(f"{table.title} exceeds the XLSX worksheet row limit")
-                _append_row(sheet, values)
-        book.save(path)
+        plan.append((table, count))
+
+    with closing(Workbook(write_only=True)) as book:
+        for index, (table, count) in enumerate(plan, 1):
+            _write_sheet(book.create_sheet(table.title), table, count, path.parent / f"sheet{index}.xml")
+        # Workbook.save closes its ZIP only on success. Own the archive through
+        # finalization so an I/O error releases its handle before draft rollback.
+        with ZipFile(path, "w", ZIP_DEFLATED) as archive:
+            book.properties.modified = datetime.now(UTC).replace(tzinfo=None)
+            ExcelWriter(book, archive).write_data()
 
 
 def write_export(result: Reconciliation, output_dir: str | Path, *, profile: str | None = None) -> None:
