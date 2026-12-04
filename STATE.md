@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. The Huawei gates verified workbook and JSON audit manifest export for Example 1 in Step 45, Example 2 in Step 48, Example 3 in Step 51 and the fully priced Example 4 in Step 54. Step 57 verified that Example 5’s two right-header failures produced no export and that its valid control produced a schema v1 workbook and manifest. Step 60 verified Examples 6 through 8, priced incomplete scalar keys and the OOXML escape guard. Step 61 recorded a CLEAR static review of Export Batch A. Step 64 recovery verified Export Batch B against Examples 9 and 10 and the first USD profile. The fresh read-only review of all ten corrected paths returned CLEAR. The CLI, 100,000-row throughput and peak-memory measurements remain pending.
+Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. The Huawei gates verified workbook and JSON audit manifest export for Example 1 in Step 45, Example 2 in Step 48, Example 3 in Step 51 and the fully priced Example 4 in Step 54. Step 57 verified that Example 5’s two right-header failures produced no export and that its valid control produced a schema v1 workbook and manifest. Step 60 verified Examples 6 through 8, priced incomplete scalar keys and the OOXML escape guard. Step 61 recorded a CLEAR static review of Export Batch A. Step 64 recovery verified Export Batch B against Examples 9 and 10 and the first USD profile. The fresh read-only review of all ten corrected paths returned CLEAR. The Step 66 CLI checks are recorded below. The 100,000-row throughput and peak-memory measurements remain pending.
 
 ## Known Edge Cases
 
@@ -434,8 +434,32 @@ The three migrated legacy tests passed equivalent held results to the exporter a
 
 Headless `agy` reviewed all ten corrected paths against Step 62 in a 130,413-byte packet with SHA-256 `7f22905e7e0a79e6332e682b0210ea170e1cafa7caac82f5d92d1c92e9ec6b0f`. The reviewer traced the declaration fix through both CSV entry points and the full exporter, closed the original finding and returned CLEAR with no blocking defects. The re-review was static. Broader mapping and set handling, additional permanent parameter cases and ordering refinements remain optional.
 
+## Step 66 — Milestone 7, Slice 1
+
+Starting checkpoint: `a19a27b21146e148812d27cd0b7c8497b878b69b`. Run from the repository root:
+
+```bash
+.venv/bin/python -m reconciliation.cli LEFT.csv RIGHT.csv NEW_OUTPUT_DIR
+```
+
+The default exports schema v4 with txn_id, zero tolerance and no declared dates. Use
+`--key-field account --key-field ref` for the supported composite, `--tolerance-cents N`
+for nonnegative whole cents, and repeated `--date-field NAME` for ordered dates.
+`--profile legacy` requests compatible schemas 1–3. The destination parent must exist.
+Exit 0 means successful export or help. Usage/configuration, input/CSV and export/destination
+errors use 2, 3 and 4 respectively. Reconciliation differences can accompany a successful export.
+
+In a private local checkout the existing repository .venv passed all 152 discovered methods,
+including the 141 Step 65 methods. Separate subprocess checks reopened workbooks and manifests,
+verified signed outcomes, input and workbook SHA-256 values, checked calendar diagnostics,
+and checked exit codes and the entire fixture directory after failures.
+
 ## Exact Next Atomic Step
 
-After the Gitleaks-guarded Step 65 local checkpoint passes with a clean checkout, start Milestone 7 in a fresh chat using the checkpoint ID, `AI_OPERATOR_PROTOCOL.md`, `AGENTS.md`, this state and `docs/reconciliation-contract.md`. Implement a thin CLI over `reconcile_csv` and `write_export`. Verify it from a subprocess with synthetic ledgers by reopening the workbook and manifest, checking the result and hashes, and checking the exit status and output directory on invalid input.
-
-The 100,000-row throughput and peak-memory measurements are pending. Use a reproducible workload with explicit per-side row counts to establish a baseline before comparing openpyxl `write_only=True` and ingestion alternatives.
+Milestone 7, Slice 2: benchmark an explicitly sized, reproducible synthetic pair (100,000 data
+rows per side). Record the seed and mix, environment, wall-clock time and peak RSS for comparable
+fresh processes. Measure the current end-to-end CLI first. Evaluate openpyxl Workbook(write_only=True)
+and styled WriteOnlyCell headers in export.py over the existing openpyxl-free SheetRows generators.
+Reopen and compare schema v4 contents, verify the file hashes per run and rerun publication and
+OOXML safeguards. Retain the new path only if the measurements show a material benefit and all
+correctness checks pass. Runtime, memory and improvement are pending measurement.
