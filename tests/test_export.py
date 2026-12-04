@@ -4,9 +4,11 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier
+from types import MappingProxyType
 from unittest.mock import patch
 
 from openpyxl import load_workbook
@@ -20,6 +22,27 @@ FIXTURES = Path(__file__).parent / "fixtures" / "synthetic"
 HEADER = b"txn_id,amount,currency\n"
 WORKBOOK = "reconciliation.xlsx"
 MANIFEST = "manifest.json"
+
+
+def legacy_export_fixture(reconcile, left, right, *, date_fields=(), **settings):
+    """Recreate the held result for the legacy writers' single key-as-date fixtures."""
+    result = reconcile(left, right, **settings)
+    if not date_fields:
+        return result
+    name, = date_fields
+    item, = result.outcomes
+
+    def dated(row):
+        if row is None:
+            return None
+        return replace(row, dates=MappingProxyType({name: date.fromisoformat(row.fields[name])}))
+
+    left_row, right_row = dated(item.left), dated(item.right)
+    equal = None
+    if left_row is not None and right_row is not None:
+        equal = left_row.dates[name] == right_row.dates[name]
+    item = replace(item, left=left_row, right=right_row, date_comparisons=MappingProxyType({name: equal}))
+    return replace(result, outcomes=(item,), date_fields=date_fields)
 
 
 class ExportTests(unittest.TestCase):
@@ -157,7 +180,7 @@ class ExportTests(unittest.TestCase):
         ]
         for left, right, settings in cases:
             with self.subTest(left=left, right=right, settings=settings):
-                self.assert_rejected(self.reconcile(left, right, **settings))
+                self.assert_rejected(legacy_export_fixture(self.reconcile, left, right, **settings))
 
     def test_composite_key_and_diagnostics_on_complete_rows(self):
         data = HEADER + b"A,1,USD\n"

@@ -3,7 +3,7 @@
 import csv
 import re
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -14,6 +14,25 @@ from .core import TXN_ID_FIELDS, Diagnostic, Side, SourceRow
 
 
 _AMOUNT = re.compile(r"-?[0-9]+(?:\.([0-9]+))?")
+
+
+def _validate_date_fields(date_fields: Iterable[str], key_fields: tuple[str, ...]) -> tuple[str, ...]:
+    if isinstance(date_fields, (str, bytes, bytearray, set, frozenset)):
+        raise ValueError("date_fields must be an ordered collection of header names")
+    try:
+        names = tuple(date_fields)
+    except TypeError as error:
+        raise ValueError("date_fields must be iterable") from error
+    seen = set()
+    for name in names:
+        if not isinstance(name, str) or not isinstance(name, Hashable):
+            raise ValueError("date_fields must contain hashable string header names")
+        if name in key_fields or name in ("amount", "currency"):
+            raise ValueError(f"date_fields overlaps an active key or monetary field: {name!r}")
+        if name in seen:
+            raise ValueError(f"date_fields contains a duplicate header name: {name!r}")
+        seen.add(name)
+    return names
 
 
 def _amount_cents(text: str) -> tuple[int | None, str | None]:
@@ -39,7 +58,7 @@ def _parse_date(text: str) -> date | None:
 
 
 def _source_row(
-    side: Side, ref: str, fields: dict[str, str], date_fields: tuple[str, ...]
+    side: Side, ref: str, fields: Mapping[str, str], date_fields: tuple[str, ...]
 ) -> SourceRow:
     diagnostics = []
     cents, reason = _amount_cents(fields["amount"])
@@ -62,7 +81,7 @@ def _source_row(
     )
 
 
-def _check_headers(headers: list[str], source: str, required: tuple[str, ...]) -> None:
+def _check_headers(headers: Sequence[str], source: str, required: tuple[str, ...]) -> None:
     counts = Counter(headers)
     for name in required:
         if name not in counts:
@@ -94,15 +113,14 @@ def _utf8_lines(
             yield decoded
 
 
-def read_ledger(
+def _read_ledger_with_headers(
     path: str | Path,
     side: Side,
-    key_fields: tuple[str, ...] = TXN_ID_FIELDS,
-    date_fields: tuple[str, ...] = (),
+    key_fields: tuple[str, ...],
+    date_fields: tuple[str, ...],
     *,
     update_hash: Callable[[bytes], None] | None = None,
-) -> list[SourceRow]:
-    """Parse the ledger, passing each original binary block to update_hash when supplied."""
+) -> tuple[tuple[str, ...], list[SourceRow]]:
     source = f"{side} input {path}"
     prefix = "L" if side == "left" else "R"
     try:
@@ -118,6 +136,27 @@ def read_ledger(
                     raise ValueError(f"{location}: expected {len(headers)} fields, got {len(values)}")
                 fields = dict(zip(headers, values, strict=True))
                 rows.append(_source_row(side, ref, fields, date_fields))
-            return rows
+            return tuple(headers), rows
     except (OSError, csv.Error) as error:
         raise ValueError(f"{source}: {error}") from error
+
+
+def read_ledger(
+    path: str | Path,
+    side: Side,
+    key_fields: tuple[str, ...] = TXN_ID_FIELDS,
+    date_fields: Iterable[str] = (),
+    *,
+    update_hash: Callable[[bytes], None] | None = None,
+) -> list[SourceRow]:
+    """Parse the ledger, passing each original binary block to update_hash when supplied.
+
+    date_fields accepts an ordered collection of exact header names, such as a
+    list or tuple. Use () for no dates or ("",) for a literal empty header.
+    A bare string, a non-string or repeated name, or overlap with an active key,
+    amount or currency raises ValueError before reading. Each named header must
+    exist. An invalid calendar value adds a diagnostic to its source row.
+    """
+    dates = _validate_date_fields(date_fields, key_fields)
+    _, rows = _read_ledger_with_headers(path, side, key_fields, dates, update_hash=update_hash)
+    return rows

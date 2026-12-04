@@ -50,7 +50,7 @@ class Outcome:
 
 @dataclass(frozen=True)
 class Reconciliation:
-    """Each ledger's coverage is (usable rows, total rows). CSV inputs also supply byte hashes."""
+    """Coverage is (usable rows, total rows). CSV results retain byte hashes and declarations."""
 
     outcomes: tuple[Outcome, ...]
     left_known_subtotal_cents: int
@@ -61,6 +61,9 @@ class Reconciliation:
     left_input_sha256: str | None = None
     right_input_sha256: str | None = None
     key_fields: tuple[str, ...] = TXN_ID_FIELDS
+    left_headers: tuple[str, ...] | None = None
+    right_headers: tuple[str, ...] | None = None
+    date_fields: tuple[str, ...] | None = None
 
     @property
     def left_total_cents(self) -> int | None:
@@ -82,6 +85,10 @@ class Reconciliation:
 
 def _missing_key_fields(row: SourceRow, key_fields: tuple[str, ...]) -> list[str]:
     return [name for name in key_fields if row.fields[name].strip(" ") == ""]
+
+
+def _missing_key_disposition(missing: list[str]) -> str:
+    return f"Quarantine, missing {' and '.join(missing)}"
 
 
 def _outcome_id(key: tuple[str, ...]) -> str | tuple[str, ...]:
@@ -203,8 +210,7 @@ def compare_rows(
     for side, rows in (("left", incomplete_left), ("right", incomplete_right)):
         for row in rows:
             key = tuple(row.fields[name] for name in key_fields)
-            missing = " and ".join(_missing_key_fields(row, key_fields))
-            disposition = f"Quarantine, missing {missing}"
+            disposition = _missing_key_disposition(_missing_key_fields(row, key_fields))
             outcomes.append(_quarantine_row(_outcome_id(key), row, side, disposition))
 
     for key in sorted(left.keys() | right.keys()):

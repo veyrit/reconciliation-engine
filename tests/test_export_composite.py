@@ -12,6 +12,7 @@ from reconciliation import reconcile_csv
 from reconciliation.core import ACCOUNT_REF_FIELDS, Reconciliation, compare_rows
 from reconciliation.export import write_export
 from tests.test_example2 import LEFT, RIGHT
+from tests.test_export import legacy_export_fixture
 
 
 HEADER = b"account,ref,amount,currency\n"
@@ -220,4 +221,4 @@ class CompositeExportTests(unittest.TestCase):
             ("declared date", HEADER + b"A,2026-12-04,1,USD\n", {"date_fields": ("ref",)}),
         ):
             with self.subTest(label=label):
-                self.assert_rejected(self.reconcile(left, HEADER, **settings))
+                self.assert_rejected(legacy_export_fixture(self.reconcile, left, HEADER, **settings))

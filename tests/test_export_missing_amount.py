@@ -13,7 +13,7 @@ from reconciliation import reconcile_csv
 from reconciliation.core import ACCOUNT_REF_FIELDS
 from reconciliation.export import write_export
 from tests.test_example3 import EQUAL, LEFT, MISSING_LEFT, MISSING_RIGHT, RIGHT
-from tests.test_export import HEADER, MANIFEST, WORKBOOK
+from tests.test_export import HEADER, MANIFEST, WORKBOOK, legacy_export_fixture
 
 
 DIAGNOSTIC_HEADER = ("side", "source_ref", "field", "raw_value", "reason")
@@ -218,7 +218,7 @@ class MissingAmountExportTests(unittest.TestCase):
              {"key_fields": ACCOUNT_REF_FIELDS}),
         ):
             with self.subTest(left=a, right=b, settings=settings):
-                self.assert_rejected(self.reconcile(a, b, **settings))
+                self.assert_rejected(legacy_export_fixture(self.reconcile, a, b, **settings))
 
     def test_missing_diagnostic_must_identify_actual_field_on_both_records(self):
         result = self.reconcile(HEADER + b"A,,USD\n", HEADER + b"A,0,USD\n")
