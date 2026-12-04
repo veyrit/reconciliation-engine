@@ -4,7 +4,7 @@
 
 Build a local tool for reconciling two financial or operational datasets. The repository currently contains the safeguards and verification commands listed below. See `STATE.md` for the latest observed results.
 
-Implement one reconciliation core in Python 3.13. The CLI and local UI should call that core. Keep input parsing, keyed comparison, and workbook and manifest generation separate so each can be tested against the same synthetic examples. Evaluate DuckDB or streaming ingestion against the 100,000-row workload before making a performance claim.
+Implement one reconciliation core in Python 3.13. Flagship 1 v1.0.0 covers the Python API, the installable CLI, the styled `reconciliation.xlsx` workbook and the `manifest.json` audit package. The owner deferred a local GUI or UI wrapper. Interactive dashboard and UI work belongs to Flagship 3. The installable CLI calls the Python reconciliation core. Keep input parsing, keyed comparison, and workbook and manifest generation separate so each can be tested against the same synthetic examples. Evaluate DuckDB or streaming ingestion against the 100,000-row workload before making a performance claim.
 
 ## Invariants to implement and test
 

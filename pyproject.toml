@@ -1,0 +1,19 @@
+[build-system]
+requires = ["flit_core==3.12.0"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "veyrit-reconciliation-engine"
+version = "1.0.0rc1"
+description = "Reconcile USD CSV ledgers and export a styled Excel workbook and JSON audit manifest."
+requires-python = ">=3.13,<3.14"
+authors = [{name = "veyrit"}]
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["openpyxl==3.1.5"]
+
+[project.scripts]
+veyrit-reconcile = "reconciliation.cli:main"
+
+[tool.flit.module]
+name = "reconciliation"

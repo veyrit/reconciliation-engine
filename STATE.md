@@ -474,8 +474,29 @@ Reproduce a run using the generate, trial and verify commands in `benchmarks/thr
 Use the Step 66 commit for the baseline. The results name the SHA-256 of the exact
 writer that was evaluated; a candidate below threshold remains in the private run directory.
 
+## Step 68 — Installable package and Python 3.13 test CI
+
+Starting checkpoint: `814f206c9e31857ca761fd8cf148f373fc74adc3`.
+
+Flagship 1 v1.0.0 covers the Python API, the installable CLI, the styled `reconciliation.xlsx` workbook and the `manifest.json` audit package. The owner deferred a local GUI or UI wrapper. Interactive dashboard and UI work belongs to Flagship 3.
+
+The owner selected MIT, with the notice `Copyright (c) 2026 veyrit`. The wheel
+declares MIT, includes LICENSE, and installs the `veyrit-reconcile` command.
+The distribution version `1.0.0rc1` identifies this pre-release package.
+
+Huawei's local gates passed the 159 Step 67 tests and all 163 candidate
+tests using the existing Python 3.13 environment. The wheel was built offline
+and installed into a separate environment. With the working directory outside
+the checkout, the installed API and CLI exercised Example 1. The reopened XLSX
+and JSON reported a +678-cent difference. The two input digests and the digest
+of the finished workbook matched independently computed SHA-256 values.
+
+The new Python 3.13 workflow runs the suite and tests the installed package
+alongside the existing history and hook scan workflow. Hosted results are pending.
+
 ## Exact Next Atomic Step
 
-After the guarded local checkpoint passes, close Milestone 7 and carry its commit and
-measured results into the next milestone handoff. Hosted CI, the fresh Debian verification
-and release-wide checks remain separately pending.
+Prepare the production README and code-generated architecture SVG against this release
+scope. Rehearse the synthetic OBS walkthrough and cross-check every quoted Step 67
+figure against benchmarks/step67-results.json. Mutation testing, hosted test and secret
+scan runs, a fresh Lenovo Debian 13 clone, and the final claims audit remain pending.

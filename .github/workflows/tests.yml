@@ -1,0 +1,63 @@
+name: Python 3.13 tests
+
+"on": [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PYTHONNOUSERSITE: "1"
+    steps:
+      - name: Check out the candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up CPython
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Prepare the build and test environment
+        run: |
+          python -m venv "$RUNNER_TEMP/build-env"
+          "$RUNNER_TEMP/build-env/bin/python" -m pip install --only-binary=:all: --require-hashes -r requirements-build.txt -r requirements-export.txt
+          "$RUNNER_TEMP/build-env/bin/python" -m pip check
+      - name: Run the full test suite
+        run: |
+          "$RUNNER_TEMP/build-env/bin/python" -B - <<'PYTHON'
+          import sys
+          import unittest
+
+          if sys.version_info[:2] != (3, 13):
+              raise SystemExit("The test suite requires CPython 3.13.")
+          suite = unittest.defaultTestLoader.discover(".")
+          expected = suite.countTestCases()
+          if expected < 159:
+              raise SystemExit(f"Discovered {expected} tests, below the Step 67 baseline of 159.")
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if result.testsRun != expected or result.skipped or result.expectedFailures or not result.wasSuccessful():
+              raise SystemExit(1)
+          PYTHON
+      - name: Build the wheel
+        run: |
+          "$RUNNER_TEMP/build-env/bin/python" -m pip wheel --no-index --no-deps --no-build-isolation --wheel-dir "$RUNNER_TEMP/dist" .
+      - name: Install and verify the wheel outside the checkout
+        run: |
+          python -m venv "$RUNNER_TEMP/install-env"
+          export PATH="$RUNNER_TEMP/install-env/bin:$PATH"
+          unset PYTHONPATH
+          shopt -s nullglob
+          wheels=("$RUNNER_TEMP"/dist/*.whl)
+          test "${#wheels[@]}" -eq 1
+          cd "$RUNNER_TEMP"
+          python -m pip install --only-binary=:all: --require-hashes -r "$GITHUB_WORKSPACE/requirements-export.txt"
+          python -m pip install --no-index --no-deps "${wheels[0]}"
+          python -m pip check
+          python -I -B "$GITHUB_WORKSPACE/tests/verify_installed.py" "$GITHUB_WORKSPACE/tests/fixtures/synthetic"
