@@ -13,7 +13,10 @@ from openpyxl.cell import Cell
 from openpyxl.styles import Font, PatternFill
 from openpyxl.worksheet.worksheet import Worksheet
 
-from .core import ACCOUNT_REF_FIELDS, TXN_ID_FIELDS, Diagnostic, Outcome, Reconciliation, SourceRow
+from .core import (
+    ACCOUNT_REF_FIELDS, TXN_ID_FIELDS, Diagnostic, Outcome, Reconciliation, SourceRow,
+    _missing_key_fields,
+)
 from .csv_input import _amount_cents
 
 
@@ -55,8 +58,8 @@ def _header(sheet: Worksheet, names: tuple[str, ...], widths: tuple[int, ...]) -
     sheet.freeze_panes = "A2"
 
 
-def _check_partial_rows(result: Reconciliation, diagnostics: list[Diagnostic]) -> None:
-    if len({outcome.txn_id for outcome in result.outcomes}) != len(result.outcomes):
+def _check_source_rows(result: Reconciliation, diagnostics: list[Diagnostic]) -> None:
+    if diagnostics and len({outcome.txn_id for outcome in result.outcomes}) != len(result.outcomes):
         raise ValueError("a missing amount requires a unique linked pair")
     for side, rows, coverage in (
         ("left", (item.left for item in result.outcomes), result.left_coverage),
@@ -111,9 +114,34 @@ def _key_values(txn_id: str | tuple[str, ...], key_fields: tuple[str, ...]) -> t
         return (txn_id,)
     if not isinstance(txn_id, tuple) or len(txn_id) != len(key_fields):
         raise ValueError(f"outcome requires an ordered tuple for {key_fields!r}")
-    if any(not isinstance(value, str) or not value.strip(" ") for value in txn_id):
-        raise ValueError(f"outcome requires nonblank text for each of {key_fields!r}")
+    if any(not isinstance(value, str) for value in txn_id):
+        raise ValueError(f"outcome requires text for each of {key_fields!r}")
     return txn_id
+
+
+def _key_cells(sheet: Worksheet, key: tuple[str, ...]) -> tuple[Cell | None, ...]:
+    return tuple(None if value == "" else _text(sheet, value) for value in key)
+
+
+def _check_composite_key(outcome: Outcome, row: SourceRow) -> bool:
+    """Check the disposition against the source fields and report whether the key is incomplete."""
+    missing = _missing_key_fields(row, ACCOUNT_REF_FIELDS)
+    if not missing:
+        if outcome.disposition.startswith("Quarantine, missing ") and outcome.disposition not in (
+            "Quarantine, missing left counterpart", "Quarantine, missing right counterpart",
+        ):
+            raise ValueError(f"{row.ref} has a complete key")
+        return False
+
+    reason = f"Quarantine, missing {' and '.join(missing)}"
+    if outcome.disposition != reason:
+        raise ValueError(f"{row.ref} requires disposition {reason!r}")
+    if (outcome.left is not None and outcome.right is not None) or outcome.amount_status is not None:
+        raise ValueError(f"{row.ref} requires an individual quarantine without an amount comparison")
+    cents = _integer(row.amount_cents, "amount_cents")
+    if outcome.contribution_cents != (cents if outcome.left is not None else -cents):
+        raise ValueError(f"{row.ref} contribution disagrees with its signed source amount")
+    return True
 
 
 def _source_row(
@@ -136,7 +164,7 @@ def _source_row(
             raise ValueError(f"{side} {row.ref} requires a usable USD amount")
         amount = _text(sheet, raw)
     sheet.append((
-        *(_text(sheet, value) for value in (side, row.ref, *key)),
+        _text(sheet, side), _text(sheet, row.ref), *_key_cells(sheet, key),
         amount, _text(sheet, row.fields["currency"]),
     ))
 
@@ -173,7 +201,7 @@ def _outcome_row(sheet: Worksheet, outcome: Outcome, key: tuple[str, ...]) -> Di
         elif difference is not None:
             raise ValueError("a one-sided outcome cannot have a pair difference")
     sheet.append((
-        *(_text(sheet, value) for value in key), _text(sheet, outcome.disposition),
+        *_key_cells(sheet, key), _text(sheet, outcome.disposition),
         _text(sheet, left.ref) if left is not None else None,
         _text(sheet, right.ref) if right is not None else None,
         difference, contribution,
@@ -203,17 +231,20 @@ def _write_workbook(path: Path, result: Reconciliation) -> tuple[_Summary, list[
         ref_header = "ref" if key_fields == TXN_ID_FIELDS else "source_ref"
         _header(sources, ("side", ref_header, *source_fields), (12, 14, *key_widths, 24, 12))
         diagnostics = []
+        has_incomplete_keys = False
         for outcome in result.outcomes:
             key = _key_values(outcome.txn_id, key_fields)
             missing = _outcome_row(outcomes, outcome, key)
             for side, row in (("left", outcome.left), ("right", outcome.right)):
                 if row is not None:
                     _source_row(sources, side, row, source_fields, key, missing)
+                    if key_fields == ACCOUNT_REF_FIELDS and _check_composite_key(outcome, row):
+                        has_incomplete_keys = True
             if missing is not None:
                 diagnostics.append(missing)
 
-        if diagnostics:
-            _check_partial_rows(result, diagnostics)
+        if diagnostics or has_incomplete_keys:
+            _check_source_rows(result, diagnostics)
         summary = _summary(result, partial=bool(diagnostics))
         for metric, value in summary.items():
             metrics.append((metric, value))

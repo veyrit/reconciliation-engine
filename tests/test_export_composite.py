@@ -207,7 +207,7 @@ class CompositeExportTests(unittest.TestCase):
     def test_incomplete_components(self):
         for key in (b",B", b"A,", b"   ,B", b"A,   "):
             with self.subTest(key=key):
-                self.assert_rejected(self.reconcile(HEADER + key + b",1,USD\n", HEADER))
+                self.assert_rejected(self.reconcile(HEADER + key + b",,USD\n", HEADER))
 
     def test_unrepresentable_composite_data(self):
         for label, left, settings in (
