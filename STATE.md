@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. The Huawei gates verified workbook and JSON audit manifest export for Example 1 in Step 45, Example 2 in Step 48, Example 3 in Step 51 and the fully priced Example 4 in Step 54. Export coverage beyond the documented slice and the 100,000-row peak-memory and throughput measurements remain pending.
+Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. The Huawei gates verified workbook and JSON audit manifest export for Example 1 in Step 45, Example 2 in Step 48, Example 3 in Step 51 and the fully priced Example 4 in Step 54. Step 57 verified that Example 5’s two right-header failures produced no export and that its valid control produced a schema v1 workbook and manifest. Export coverage beyond the documented slice and the 100,000-row peak-memory and throughput measurements remain pending.
 
 ## Known Edge Cases
 
@@ -346,6 +346,26 @@ The Huawei Step 55 gate passed. Headless agy reviewed all four Step 54 files, in
 
 The reviewer treated additional validation of arithmetic and dispositions in manually constructed complete-key results as optional. Existing export tests establish schema and content compatibility. The retained sample files kept their bytes during the Step 55 review. Neither gate established that separate XLSX builds produce identical bytes.
 
+## Step 57
+
+Step 57 began on a clean `main` at the Step 56 checkpoint `b64d320289b001553c7a0cce5297121904edb001`. The three new tests in `tests/test_export_example5.py` exercise the Milestone 6 Example 5 export boundary with the public `reconcile_csv` and `write_export` calls. Each test uses byte-for-byte copies of the committed fixtures in a system temporary directory.
+
+Both malformed right headers raised `ValueError` in `reconcile_csv`. Each diagnostic named the right input and its path. One reported `missing required header 'amount'` and the other reported `duplicate header 'amount' at columns 2, 3`. Each run stopped before returning a completed result, leaving the parsed right record count unknown. The destination stayed absent, and its parent contained only the two input files with their original bytes.
+
+With the valid left fixture on both sides, one export produced the schema v1 workbook and manifest. The reopened workbook showed one equal TX-501 pair linking L1 and R1, with numeric zero for both the pair difference and contribution. The source sheet retained one row per side with amount text `12.50` and currency `USD`. Both summaries reported 1250 cents per side and a zero ledger difference. The manifest's left and right SHA-256 fields each matched the digest of the identical original input bytes. Its workbook digest matched a fresh SHA-256 of the finalized XLSX.
+
+The prepared Python 3.13.18 interpreter passed all 95 tests at the starting checkpoint. The new module passed all three tests on its first run against the shipped engine and exporter. The prepared command `/tmp/flagship1-step57-ejqrvf8o/export-env/bin/python -B -m unittest discover -v` passed all 98 tests.
+
+## Step 58 read-only review of the Example 5 export boundary
+
+The Huawei Step 58 gate passed. Headless agy returned CLEAR on the two Step 57 files. It traced both malformed right headers to errors before reconciliation returned. The permanent tests checked the temporary directory and input bytes after each error. The failed right-side record count remained unknown.
+
+Step 57 ran all 98 tests and independently reopened the valid TX-501 export. In separate trials, the new tests detected an altered workbook transaction ID even after its manifest hash was updated, and an incorrect value in each of the left input, right input and workbook digest fields. The two input hashes in this control are equal because both inputs use the same fixture. The control checks each field individually. Distinct-input and path-replacement coverage is recorded under Step 45.
+
+Step 58 reviewed the code and reported observations statically. The reviewer left two test refinements optional. One would check the output parent in the permanent success case. The other would narrow the exception assertion to the reconciliation call. The separate Step 57 public-API check inspected the output parent after success.
+
 ## Exact Next Atomic Step
 
-After the Step 56 local checkpoint passes, verify the Milestone 6 export boundary for Example 5 using the existing synthetic fixtures and the public reconcile_csv and write_export calls. Cover the right file with a missing amount header and the right file with duplicate amount headers at columns 2 and 3. Each file-level error must leave the export destination absent and the input bytes intact. Keep the failed right-side row count unknown. For the valid control, use the left fixture on both sides, reopen the schema v1 workbook and manifest, and verify the single equal TX-501 pair, one source row per side, 1250 cents on each side, zero ledger difference, both input digests and the finalized workbook digest. Reuse the existing header and export tests. Limit the change to the missing end-to-end coverage and STATE.md. Use bounded local codex and leave the changes unstaged for read-only agy review.
+After the Step 59 local checkpoint passes, verify the Milestone 6 schema v1 export for Example 6A and 6B. Use the contract cases and the existing synthetic CSV text in tests/test_slice_a.py with the public reconcile_csv and write_export calls. Reopen the workbook and manifest in temporary directories. Check the exact literal transaction IDs, including the single trailing ASCII space, in both Outcomes and Source rows.
+
+In 6A the plain ID at L1 and the padded ID at R1 stay separate. Both pair differences are blank. The signed contributions are +1000 and -1000 cents, with one source row and 1000 cents on each side and a zero net. In 6B the plain L1/R1 pair has zero difference and contribution. Padded L2 has no counterpart, a blank pair difference and a +1000-cent contribution. There are two left records and one right record, totals of 2000 and 1000 cents and a +1000-cent net. Verify both outcomes in each case, each original source record once with literal amount text 10.00 and USD, both labeled input SHA-256 fields against the distinct original byte streams, and the digest of the finalized workbook. Preserve the input bytes. Limit the change to missing export tests and STATE.md, reuse the existing v1 assertions and run full discovery. Use bounded local codex and leave the changes unstaged for read-only agy review.
