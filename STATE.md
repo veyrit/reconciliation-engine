@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Workbook and JSON audit manifest export, peak memory and throughput on the 100,000-row workload also await verification.
+Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Step 45 verified the Example 1 workbook and JSON audit manifest on Huawei. Export coverage beyond the documented slice and the 100,000-row peak-memory and throughput measurements remain pending.
 
 ## Known Edge Cases
 
@@ -258,6 +258,36 @@ The Huawei Step 43 gate passed. agy returned CLEAR on all five Step 42 files. It
 
 The 48 passing tests and three separate mutation checks were recorded during Step 42. Step 43 was a static review. The reviewer found no new whole-file buffer in the code. Peak memory and throughput remain unmeasured.
 
+## Step 45
+
+Step 45 began on a clean `main` at the Step 44 checkpoint `7d29606ce1a7e823df17292e901d4ea6392ab0b0`. After one call to `reconcile_csv`, the caller passes its result and a new child directory name to `reconciliation.export.write_export`. The parent directory must already exist. On the local POSIX filesystem, the exporter reserves the child name exclusively and prepares both files in a private sibling directory. It closes `reconciliation.xlsx`, hashes its finalized bytes and writes `manifest.json` last. A directory rename publishes the complete pair.
+
+The export requires both Step 42 digests in 64-character lowercase hexadecimal, full USD coverage, and nonblank scalar transaction IDs. Each retained source row must have exactly `txn_id`, `amount` and `currency`. Header-only ledgers carry a digest and a zero row count. Results with diagnostics or declared date data require a wider schema. The workbook preserves the original field strings and each outcome's side-specific references. Missing counterparts and one-sided pair differences have blank cells.
+
+Numeric cells accept integers from −999,999,999,999,999 through +999,999,999,999,999. The exporter checks the XLSX worksheet row limit including the header. Text cells accept up to 32,767 UTF-16 code units. XML-incompatible characters and embedded carriage returns raise `ValueError`. The prepared writer serializes a literal carriage return that would read back as a line feed.
+
+### Setup and local verification
+
+From the repository root, install the pinned export wheels in a Python 3.13 environment and run discovery.
+
+```bash
+python3.13 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements-export.txt
+.venv/bin/python -B -m unittest discover -v
+```
+
+A temporary environment installed openpyxl 3.1.5 and et_xmlfile 2.0.0 from the supplied local wheels with hash checking enabled. Its `pip check` passed. In the prepared Python 3.13.18 test environment, root discovery passed all 48 prior methods at the checkpoint. With the permanent export expectations in place, discovery reported the missing export module. After implementation, the supplied discovery command passed all 59 methods.
+
+- Reopening the worked fixture export verified all four outcomes and six source rows. The totals were 18015 and 17337 cents, with a ledger difference of +678 cents. Independent SHA-256 calculations over both original inputs and the finished workbook matched the manifest. Both input files retained their bytes.
+- The changed and reordered case retained its original hashes after both input paths were replaced. Its net was +23 cents at a 2-cent tolerance. The formula-looking ID `=clé+1`, the Excel error spelling `#N/A` and the original amount spellings all reopened as text.
+- The tests exercised the integer boundaries, oversized text, incomplete amounts, composite keys, unrepresented fields and invalid digests. Occupied destinations, including empty directories and symlinks, kept their contents. Two writers produced one successful export. An injected failure during the manifest write left the existing files intact and the destination available for a successful retry.
+
+## Step 46 read-only review of the Example 1 export
+
+The Huawei Step 46 gate passed. agy returned CLEAR on all four Step 45 files. It traced the four outcomes, all six source rows, the +678-cent net and the origins of the three SHA-256 values. Step 45 produced and reopened the files and ran the 59 tests. Step 46 was a static review of the source and reported results.
+
+The reviewer recorded three nonblocking observations. The amount comparison status can be derived from the signed pair difference and the recorded tolerance within the supported slice. Literal text shaped like an OOXML escape (such as `_x0041_`) warrants a reader interoperability check. The tested local POSIX publication and rollback cover cooperating writers and ordinary exceptions. Recovery after abrupt termination or power loss remains unverified.
+
 ## Exact Next Atomic Step
 
-After the Step 44 local checkpoint passes, implement the first Milestone 6 workbook and JSON audit manifest for the synthetic Example 1 fixture. Generate both from a single reconciliation result, carry its exact left and right input SHA-256 values into the manifest, and hash the finalized workbook. Reopen the workbook and verify the four outcomes, six source rows and net of +678 cents. Independently recompute all three hashes. Use the bounded local codex harness and leave the changes unstaged for read-only agy review.
+After the Step 47 local checkpoint passes, extend workbook and manifest export to the existing synthetic Example 2 composite-key fixture. Keep the ordered account and ref components distinct, preserve the already verified Example 1 format, and publish both artifacts from a single result. Reopen the Example 2 workbook and verify one unique pair, three individually quarantined source rows, five source rows accounted for once, totals of 2425 and 1925 cents, a +500-cent difference, and all three hashes. Use bounded local codex implementation and leave the changes unstaged for read-only agy review.
