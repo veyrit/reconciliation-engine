@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. Step 45 verified the Example 1 workbook and JSON audit manifest on Huawei. Export coverage beyond the documented slice and the 100,000-row peak-memory and throughput measurements remain pending.
+Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. The Huawei gates verified workbook and JSON audit manifest export for Example 1 in Step 45 and Example 2 in Step 48. Export coverage beyond the documented slice and the 100,000-row peak-memory and throughput measurements remain pending.
 
 ## Known Edge Cases
 
@@ -288,6 +288,26 @@ The Huawei Step 46 gate passed. agy returned CLEAR on all four Step 45 files. It
 
 The reviewer recorded three nonblocking observations. The amount comparison status can be derived from the signed pair difference and the recorded tolerance within the supported slice. Literal text shaped like an OOXML escape (such as `_x0041_`) warrants a reader interoperability check. The tested local POSIX publication and rollback cover cooperating writers and ordinary exceptions. Recovery after abrupt termination or power loss remains unverified.
 
+## Step 48
+
+Step 48 began on a clean `main` at the Step 47 checkpoint `4038e9a87e61adf393ada45b560212278dd0efe4`. `compare_rows` records the ordered `key_fields` on the result, including when both ledgers are header-only. The trailing field defaults to `("txn_id",)` for existing constructors. `reconcile_csv` supplies the two input digests from the byte streams used for parsing.
+
+`write_export(result, output_dir)` selects the workbook columns and manifest version from that declaration. Scalar results use the Example 1 columns and `schema_version` 1. Composite results use `schema_version` 2 with top-level `key_fields` equal to `["account", "ref"]`. Both composite sheets put each raw key component in its own named text cell. On the Source rows sheet, `source_ref` holds the ledger position and `ref` holds the original CSV field. The exporter checks each included row's field names and ordered key values against its outcome. Both profiles share the Summary sheet, integer-cent representation, input digest checks, finalized-workbook hash and exclusive publication with rollback.
+
+Root discovery passed the 59 existing methods at the checkpoint. Before implementation, the new permanent tests exposed the absent key declaration and the exporter's rejection of the worked tuple keys. With the prepared Python 3.13.18, `python -B -m unittest discover -v` from the repository root passed all 69 methods, including the ten in `tests/test_export_composite.py`.
+
+- The reopened Example 2 workbook paired L2 and R1 on `("A", "B|C")` for zero cents. For `("A|B", "C")` the duplicate on the left gave L1, L3 and R2 separate quarantines with blank pair differences and contributions of +1200, +500 and −1200 cents. The four outcomes accounted for all five original rows once. The workbook and JSON both reported 2425 cents left, 1925 right and a +500-cent net. SHA-256 over each original input and the finalized workbook matched all three manifest digests.
+- Swapping the ledgers moved the duplicate to the right, paired L1 with R2 and gave a −500-cent net. A separate run reopened `=1+1` and `#N/A` as literal key components and preserved padded text, a tab and the original amount spellings. After both input files were overwritten, that export still matched the original input hashes. Two header-only inputs produced the composite sheet headers, zero counts and zero totals.
+- The tests rejected mixed key shapes, unsupported declarations, incomplete components, mismatched source keys and unrepresentable data. Comparisons made from rows alone required both input digests. Rejected exports released the destination and temporary files. A second write to a published Example 2 directory preserved both artifacts byte for byte.
+
+Export of partially priced rows, incomplete keys, row diagnostics and date data remains pending. OOXML escape interoperability, recovery after abrupt termination, hosted CI, the fresh Debian clone and the 100,000-row memory and throughput measurements remain unverified.
+
+## Step 49 read-only review of the Example 2 export
+
+The Huawei Step 49 gate passed. Headless agy returned CLEAR on the four Step 48 files and reported no material defect. Step 48 ran the 69 tests and reopened the workbook and manifest. Step 49 reviewed the source and the reported results. It traced the two ordered keys, all five source rows, the +500-cent net and the three hash sources. The pre-implementation test failures are recorded in the Step 48 state entry.
+
+A header-only ledger retains its input digest, selected key fields and zero row count. The result omits the original per-side header list and declared date fields. An unused extra header on an empty side, or a date declaration with both ledgers empty, can therefore pass export with no row values to omit. The composite path-replacement test overwrites both inputs in place. The legacy positional-constructor test checks the v1 manifest, and the existing scalar round-trip test covers the v1 workbook.
+
 ## Exact Next Atomic Step
 
-After the Step 47 local checkpoint passes, extend workbook and manifest export to the existing synthetic Example 2 composite-key fixture. Keep the ordered account and ref components distinct, preserve the already verified Example 1 format, and publish both artifacts from a single result. Reopen the Example 2 workbook and verify one unique pair, three individually quarantined source rows, five source rows accounted for once, totals of 2425 and 1925 cents, a +500-cent difference, and all three hashes. Use bounded local codex implementation and leave the changes unstaged for read-only agy review.
+After the Step 50 local checkpoint passes, extend workbook and manifest export only to the existing Example 3 scalar-key fixture and its missing-amount policy. Keep TX-301 linked, retain the missing-side diagnostic and distinguish the empty left amount from the explicit right zero. The pair difference and contribution are unavailable. Verify three outcomes accounting for all six source rows once, two known subtotals of 1250 cents, left coverage 2 of 3, right coverage 3 of 3, and a full right total of 1250 cents. The full left total and ledger difference are unavailable. Check the swapped case and the explicit-zero control. Preserve the verified Example 1 and 2 formats for their supported inputs. Reopen both artifacts from one result and check the two input hashes and finalized workbook hash. Use bounded local codex implementation and leave the changes unstaged for read-only agy review.

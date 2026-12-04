@@ -1,4 +1,4 @@
-"""Write the Example 1 workbook and audit manifest from a completed reconciliation."""
+"""Write the Example 1 or Example 2 workbook and audit manifest from a completed reconciliation."""
 
 import json
 import re
@@ -13,11 +13,10 @@ from openpyxl.cell import Cell
 from openpyxl.styles import Font, PatternFill
 from openpyxl.worksheet.worksheet import Worksheet
 
-from .core import Outcome, Reconciliation, SourceRow
+from .core import ACCOUNT_REF_FIELDS, TXN_ID_FIELDS, Outcome, Reconciliation, SourceRow
 
 
 _WORKBOOK = "reconciliation.xlsx"
-_SOURCE_FIELDS = ("txn_id", "amount", "currency")
 _MAX_INTEGER = 999_999_999_999_999  # Excel has 15 decimal digits of precision.
 _MAX_DATA_ROWS = 1_048_576 - 1  # Each sheet needs its header row.
 # XML 1.0 forbids these controls and noncharacters. The pinned writer also
@@ -74,20 +73,35 @@ def _summary(result: Reconciliation) -> dict[str, str | int]:
     }
 
 
-def _source_row(sheet: Worksheet, side: str, row: SourceRow) -> None:
-    if row.fields.keys() != set(_SOURCE_FIELDS):
-        raise ValueError(f"{side} {row.ref} requires exactly txn_id, amount and currency")
+def _key_values(txn_id: str | tuple[str, ...], key_fields: tuple[str, ...]) -> tuple[str, ...]:
+    if key_fields == TXN_ID_FIELDS:
+        if not isinstance(txn_id, str) or not txn_id.strip(" "):
+            raise ValueError("export requires a nonblank scalar txn_id")
+        return (txn_id,)
+    if not isinstance(txn_id, tuple) or len(txn_id) != len(key_fields):
+        raise ValueError(f"outcome requires an ordered tuple for {key_fields!r}")
+    if any(not isinstance(value, str) or not value.strip(" ") for value in txn_id):
+        raise ValueError(f"outcome requires nonblank text for each of {key_fields!r}")
+    return txn_id
+
+
+def _source_row(
+    sheet: Worksheet, side: str, row: SourceRow,
+    source_fields: tuple[str, ...], key: tuple[str, ...],
+) -> None:
+    if row.fields.keys() != set(source_fields):
+        raise ValueError(f"{side} {row.ref} requires exactly {', '.join(source_fields)}")
     if row.diagnostics or row.dates:
         raise ValueError(f"{side} {row.ref} has diagnostics or declared dates")
     if row.amount_cents is None or row.fields["currency"] != "USD":
         raise ValueError(f"{side} {row.ref} requires a usable USD amount")
-    values = (side, row.ref, *(row.fields[field] for field in _SOURCE_FIELDS))
-    sheet.append(_text(sheet, value) for value in values)
+    values = tuple(row.fields[field] for field in source_fields)
+    if values[:len(key)] != key:
+        raise ValueError(f"{side} {row.ref} key does not match its outcome")
+    sheet.append(_text(sheet, value) for value in (side, row.ref, *values))
 
 
-def _outcome_row(sheet: Worksheet, outcome: Outcome) -> None:
-    if not isinstance(outcome.txn_id, str) or not outcome.txn_id.strip(" "):
-        raise ValueError("export requires a nonblank scalar txn_id")
+def _outcome_row(sheet: Worksheet, outcome: Outcome, key: tuple[str, ...]) -> None:
     if outcome.diagnostics or outcome.date_comparisons:
         raise ValueError("outcome diagnostics and date comparisons require a wider export schema")
     left, right = outcome.left, outcome.right
@@ -99,7 +113,7 @@ def _outcome_row(sheet: Worksheet, outcome: Outcome) -> None:
     elif difference is not None:
         raise ValueError("a one-sided outcome cannot have a pair difference")
     sheet.append((
-        _text(sheet, outcome.txn_id), _text(sheet, outcome.disposition),
+        *(_text(sheet, value) for value in key), _text(sheet, outcome.disposition),
         _text(sheet, left.ref) if left is not None else None,
         _text(sheet, right.ref) if right is not None else None,
         difference, _integer(outcome.contribution_cents, "contribution_cents"),
@@ -114,28 +128,33 @@ def _write_workbook(path: Path, result: Reconciliation, summary: dict[str, str |
         for metric, value in summary.items():
             metrics.append((metric, value))
 
+        key_fields = result.key_fields
+        key_widths = (24,) * len(key_fields)
         outcomes = book.create_sheet("Outcomes")
         _header(
             outcomes,
-            ("txn_id", "disposition", "left_ref", "right_ref",
+            (*key_fields, "disposition", "left_ref", "right_ref",
              "pair_difference_cents", "contribution_cents"),
-            (24, 44, 14, 14, 24, 23),
+            (*key_widths, 44, 14, 14, 24, 23),
         )
         sources = book.create_sheet("Source rows")
-        _header(sources, ("side", "ref", *_SOURCE_FIELDS), (12, 14, 24, 24, 12))
+        source_fields = (*key_fields, "amount", "currency")
+        ref_header = "ref" if key_fields == TXN_ID_FIELDS else "source_ref"
+        _header(sources, ("side", ref_header, *source_fields), (12, 14, *key_widths, 24, 12))
         for outcome in result.outcomes:
-            _outcome_row(outcomes, outcome)
+            key = _key_values(outcome.txn_id, key_fields)
+            _outcome_row(outcomes, outcome, key)
             for side, row in (("left", outcome.left), ("right", outcome.right)):
                 if row is not None:
-                    _source_row(sources, side, row)
+                    _source_row(sources, side, row, source_fields, key)
         book.save(path)
 
 
 def write_export(result: Reconciliation, output_dir: str | Path) -> None:
-    """Publish a complete scalar-key USD reconciliation and its two input hashes.
+    """Publish a complete USD reconciliation and its two input hashes.
 
     output_dir names a new directory under an existing parent. An occupied name
-    raises FileExistsError. Data the Example 1 sheets cannot retain raises ValueError.
+    raises FileExistsError. Data the selected sheets cannot retain raises ValueError.
     """
     destination = Path(output_dir)
     with ExitStack() as rollback:
@@ -149,6 +168,13 @@ def write_export(result: Reconciliation, output_dir: str | Path) -> None:
                 raise ValueError(f"{side} input requires a 64-character lowercase SHA-256 digest")
             inputs[side] = {"sha256": digest}
 
+        if result.key_fields == TXN_ID_FIELDS:
+            schema = {"schema_version": 1}
+        elif result.key_fields == ACCOUNT_REF_FIELDS:
+            schema = {"schema_version": 2, "key_fields": list(result.key_fields)}
+        else:
+            raise ValueError(f"unsupported export key_fields: {result.key_fields!r}")
+
         summary = _summary(result)
         draft = Path(mkdtemp(dir=destination.parent, prefix=".reconciliation-"))
         rollback.callback(rmtree, draft)
@@ -157,7 +183,7 @@ def write_export(result: Reconciliation, output_dir: str | Path) -> None:
         with workbook.open("rb") as stream:
             workbook_hash = file_digest(stream, "sha256").hexdigest()
         manifest = {
-            "schema_version": 1,
+            **schema,
             "inputs": inputs,
             "workbook": {"filename": _WORKBOOK, "sha256": workbook_hash},
             "summary": summary,

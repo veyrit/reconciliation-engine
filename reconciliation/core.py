@@ -60,6 +60,7 @@ class Reconciliation:
     tolerance_cents: int = 0
     left_input_sha256: str | None = None
     right_input_sha256: str | None = None
+    key_fields: tuple[str, ...] = TXN_ID_FIELDS
 
     @property
     def left_total_cents(self) -> int | None:
@@ -230,4 +231,5 @@ def compare_rows(
         left_coverage=left_coverage,
         right_coverage=right_coverage,
         tolerance_cents=tolerance_cents,
+        key_fields=key_fields,
     )
