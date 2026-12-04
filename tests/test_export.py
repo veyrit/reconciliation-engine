@@ -149,7 +149,7 @@ class ExportTests(unittest.TestCase):
         valid = HEADER + b"A,1.00,USD\n"
         cases = [
             (HEADER + b"A,1.230,USD\n", valid, {}),
-            (valid, HEADER + b"A,,USD\n", {}),
+            (HEADER + b"A,,USD\n", HEADER + b"A,,USD\n", {}),
             (HEADER + b"A,1.00,EUR\n", valid, {}),
             (valid, b"txn_id,amount,currency,memo\nA,1.00,USD,keep this\n", {}),
             (HEADER + b"2026-01-01,1,USD\n", HEADER + b"2026-01-01,1,USD\n",

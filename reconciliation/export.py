@@ -1,4 +1,4 @@
-"""Write the Example 1 or Example 2 workbook and audit manifest from a completed reconciliation."""
+"""Write a USD workbook and audit manifest from a completed reconciliation."""
 
 import json
 import re
@@ -13,7 +13,8 @@ from openpyxl.cell import Cell
 from openpyxl.styles import Font, PatternFill
 from openpyxl.worksheet.worksheet import Worksheet
 
-from .core import ACCOUNT_REF_FIELDS, TXN_ID_FIELDS, Outcome, Reconciliation, SourceRow
+from .core import ACCOUNT_REF_FIELDS, TXN_ID_FIELDS, Diagnostic, Outcome, Reconciliation, SourceRow
+from .csv_input import _amount_cents
 
 
 _WORKBOOK = "reconciliation.xlsx"
@@ -22,6 +23,8 @@ _MAX_DATA_ROWS = 1_048_576 - 1  # Each sheet needs its header row.
 # XML 1.0 forbids these controls and noncharacters. The pinned writer also
 # emits literal CR, which XML readers normalize to LF.
 _LOSSY_TEXT = re.compile(r"[\x00-\x08\x0b-\x1f\ud800-\udfff\ufffe\uffff]")
+
+type _Summary = dict[str, str | int | None]
 
 
 def _integer(value: int | None, field: str) -> int:
@@ -52,9 +55,31 @@ def _header(sheet: Worksheet, names: tuple[str, ...], widths: tuple[int, ...]) -
     sheet.freeze_panes = "A2"
 
 
-def _summary(result: Reconciliation) -> dict[str, str | int]:
-    if result.left_total_cents is None or result.right_total_cents is None:
-        raise ValueError("export requires complete USD totals on both sides")
+def _check_partial_rows(result: Reconciliation, diagnostics: list[Diagnostic]) -> None:
+    if len({outcome.txn_id for outcome in result.outcomes}) != len(result.outcomes):
+        raise ValueError("a missing amount requires a unique linked pair")
+    for side, rows, coverage in (
+        ("left", (item.left for item in result.outcomes), result.left_coverage),
+        ("right", (item.right for item in result.outcomes), result.right_coverage),
+    ):
+        refs = set()
+        for row in rows:
+            if row is None:
+                continue
+            if row.ref in refs:
+                raise ValueError(f"repeated {side} source reference {row.ref!r}")
+            refs.add(row.ref)
+            parsed_cents, _ = _amount_cents(row.fields["amount"])
+            if parsed_cents != row.amount_cents:
+                raise ValueError(f"{side} {row.ref} amount text disagrees with its recorded cents")
+        missing = sum(issue.side == side for issue in diagnostics)
+        if coverage != (len(refs) - missing, len(refs)):
+            raise ValueError(f"{side} coverage must account for each source row exactly once")
+
+
+def _summary(result: Reconciliation, partial: bool) -> _Summary:
+    if not partial and (result.left_total_cents is None or result.right_total_cents is None):
+        raise ValueError("incomplete USD coverage requires linked missing amounts")
     numbers = {
         "tolerance_cents": result.tolerance_cents,
         "left_total_cents": result.left_total_cents,
@@ -64,12 +89,18 @@ def _summary(result: Reconciliation) -> dict[str, str | int]:
         "right_row_count": result.right_coverage[1],
         "outcome_count": len(result.outcomes),
     }
-    source_count = result.left_coverage[1] + result.right_coverage[1]
-    if max(len(result.outcomes), source_count) > _MAX_DATA_ROWS:
-        raise ValueError("outcomes or source rows exceed the XLSX worksheet row limit")
+    if partial:
+        numbers.update(
+            left_known_subtotal_cents=result.left_known_subtotal_cents,
+            right_known_subtotal_cents=result.right_known_subtotal_cents,
+            left_usable_row_count=result.left_coverage[0],
+            right_usable_row_count=result.right_coverage[0],
+        )
+    nullable = ("left_total_cents", "right_total_cents", "ledger_difference_cents")
     return {
         "currency": "USD",
-        **{name: _integer(value, name) for name, value in numbers.items()},
+        **{name: None if name in nullable and value is None else _integer(value, name)
+           for name, value in numbers.items()},
     }
 
 
@@ -87,47 +118,77 @@ def _key_values(txn_id: str | tuple[str, ...], key_fields: tuple[str, ...]) -> t
 
 def _source_row(
     sheet: Worksheet, side: str, row: SourceRow,
-    source_fields: tuple[str, ...], key: tuple[str, ...],
+    source_fields: tuple[str, ...], key: tuple[str, ...], missing: Diagnostic | None,
 ) -> None:
     if row.fields.keys() != set(source_fields):
         raise ValueError(f"{side} {row.ref} requires exactly {', '.join(source_fields)}")
-    if row.diagnostics or row.dates:
-        raise ValueError(f"{side} {row.ref} has diagnostics or declared dates")
-    if row.amount_cents is None or row.fields["currency"] != "USD":
-        raise ValueError(f"{side} {row.ref} requires a usable USD amount")
-    values = tuple(row.fields[field] for field in source_fields)
-    if values[:len(key)] != key:
+    if row.dates or row.fields["currency"] != "USD":
+        raise ValueError(f"{side} {row.ref} requires USD and no declared dates")
+    if tuple(row.fields[field] for field in source_fields[:len(key)]) != key:
         raise ValueError(f"{side} {row.ref} key does not match its outcome")
-    sheet.append(_text(sheet, value) for value in (side, row.ref, *values))
+    raw = row.fields["amount"]
+    if missing is not None and missing.side == side:
+        if row.diagnostics != (missing,) or raw != "" or row.amount_cents is not None:
+            raise ValueError(f"{side} {row.ref} does not match its missing-amount diagnostic")
+        amount = None
+    else:
+        if row.diagnostics or type(row.amount_cents) is not int:
+            raise ValueError(f"{side} {row.ref} requires a usable USD amount")
+        amount = _text(sheet, raw)
+    sheet.append((
+        *(_text(sheet, value) for value in (side, row.ref, *key)),
+        amount, _text(sheet, row.fields["currency"]),
+    ))
 
 
-def _outcome_row(sheet: Worksheet, outcome: Outcome, key: tuple[str, ...]) -> None:
-    if outcome.diagnostics or outcome.date_comparisons:
-        raise ValueError("outcome diagnostics and date comparisons require a wider export schema")
+def _linked_missing_amount(outcome: Outcome) -> Diagnostic:
+    left, right = outcome.left, outcome.right
+    if not isinstance(outcome.txn_id, str) or left is None or right is None:
+        raise ValueError("a missing amount requires a linked scalar pair")
+    side, row = ("left", left) if left.amount_cents is None else ("right", right)
+    if outcome.diagnostics != (Diagnostic(side, row.ref, "amount", "", "missing amount"),):
+        raise ValueError("expected one missing-amount diagnostic for the affected side and row")
+    if (
+        outcome.disposition != f"Linked exception, missing {side} amount"
+        or outcome.pair_difference_cents is not None or outcome.contribution_cents is not None
+        or outcome.amount_status is not None
+    ):
+        raise ValueError("missing-amount diagnostic disagrees with the linked outcome")
+    return outcome.diagnostics[0]
+
+
+def _outcome_row(sheet: Worksheet, outcome: Outcome, key: tuple[str, ...]) -> Diagnostic | None:
+    if outcome.date_comparisons:
+        raise ValueError("date comparisons require a wider export schema")
     left, right = outcome.left, outcome.right
     difference = outcome.pair_difference_cents
     if left is None and right is None:
         raise ValueError("an outcome requires a source row")
-    if left is not None and right is not None:
-        difference = _integer(difference, "pair_difference_cents")
-    elif difference is not None:
-        raise ValueError("a one-sided outcome cannot have a pair difference")
+    contribution = outcome.contribution_cents
+    missing = _linked_missing_amount(outcome) if outcome.diagnostics else None
+    if missing is None:
+        contribution = _integer(contribution, "contribution_cents")
+        if left is not None and right is not None:
+            difference = _integer(difference, "pair_difference_cents")
+        elif difference is not None:
+            raise ValueError("a one-sided outcome cannot have a pair difference")
     sheet.append((
         *(_text(sheet, value) for value in key), _text(sheet, outcome.disposition),
         _text(sheet, left.ref) if left is not None else None,
         _text(sheet, right.ref) if right is not None else None,
-        difference, _integer(outcome.contribution_cents, "contribution_cents"),
+        difference, contribution,
     ))
+    return missing
 
 
-def _write_workbook(path: Path, result: Reconciliation, summary: dict[str, str | int]) -> None:
+def _write_workbook(path: Path, result: Reconciliation) -> tuple[_Summary, list[dict[str, str]]]:
+    source_count = result.left_coverage[1] + result.right_coverage[1]
+    if max(len(result.outcomes), source_count) > _MAX_DATA_ROWS:
+        raise ValueError("outcomes or source rows exceed the XLSX worksheet row limit")
     with closing(Workbook()) as book:
         metrics = book.active
         metrics.title = "Summary"
         _header(metrics, ("metric", "value"), (28, 22))
-        for metric, value in summary.items():
-            metrics.append((metric, value))
-
         key_fields = result.key_fields
         key_widths = (24,) * len(key_fields)
         outcomes = book.create_sheet("Outcomes")
@@ -141,17 +202,38 @@ def _write_workbook(path: Path, result: Reconciliation, summary: dict[str, str |
         source_fields = (*key_fields, "amount", "currency")
         ref_header = "ref" if key_fields == TXN_ID_FIELDS else "source_ref"
         _header(sources, ("side", ref_header, *source_fields), (12, 14, *key_widths, 24, 12))
+        diagnostics = []
         for outcome in result.outcomes:
             key = _key_values(outcome.txn_id, key_fields)
-            _outcome_row(outcomes, outcome, key)
+            missing = _outcome_row(outcomes, outcome, key)
             for side, row in (("left", outcome.left), ("right", outcome.right)):
                 if row is not None:
-                    _source_row(sources, side, row, source_fields, key)
+                    _source_row(sources, side, row, source_fields, key, missing)
+            if missing is not None:
+                diagnostics.append(missing)
+
+        if diagnostics:
+            _check_partial_rows(result, diagnostics)
+        summary = _summary(result, partial=bool(diagnostics))
+        for metric, value in summary.items():
+            metrics.append((metric, value))
+        records = [
+            {"side": issue.side, "source_ref": issue.ref, "field": issue.field,
+             "raw_value": issue.raw, "reason": issue.reason} for issue in diagnostics
+        ]
+        if records:
+            issues = book.create_sheet("Diagnostics")
+            _header(issues, tuple(records[0]), (12, 14, 18, 24, 30))
+            for record in records:
+                issues.append(
+                    _text(issues, value) if value != "" else None for value in record.values()
+                )
         book.save(path)
+    return summary, records
 
 
 def write_export(result: Reconciliation, output_dir: str | Path) -> None:
-    """Publish a complete USD reconciliation and its two input hashes.
+    """Publish a completed reconciliation as a USD workbook and audit manifest.
 
     output_dir names a new directory under an existing parent. An occupied name
     raises FileExistsError. Data the selected sheets cannot retain raises ValueError.
@@ -168,20 +250,24 @@ def write_export(result: Reconciliation, output_dir: str | Path) -> None:
                 raise ValueError(f"{side} input requires a 64-character lowercase SHA-256 digest")
             inputs[side] = {"sha256": digest}
 
-        if result.key_fields == TXN_ID_FIELDS:
-            schema = {"schema_version": 1}
-        elif result.key_fields == ACCOUNT_REF_FIELDS:
-            schema = {"schema_version": 2, "key_fields": list(result.key_fields)}
-        else:
+        if result.key_fields not in (TXN_ID_FIELDS, ACCOUNT_REF_FIELDS):
             raise ValueError(f"unsupported export key_fields: {result.key_fields!r}")
 
-        summary = _summary(result)
         draft = Path(mkdtemp(dir=destination.parent, prefix=".reconciliation-"))
         rollback.callback(rmtree, draft)
         workbook = draft / _WORKBOOK
-        _write_workbook(workbook, result, summary)
+        summary, diagnostics = _write_workbook(workbook, result)
         with workbook.open("rb") as stream:
             workbook_hash = file_digest(stream, "sha256").hexdigest()
+        if diagnostics:
+            schema = {
+                "schema_version": 3, "key_fields": list(result.key_fields),
+                "diagnostics": diagnostics,
+            }
+        elif result.key_fields == ACCOUNT_REF_FIELDS:
+            schema = {"schema_version": 2, "key_fields": list(result.key_fields)}
+        else:
+            schema = {"schema_version": 1}
         manifest = {
             **schema,
             "inputs": inputs,
