@@ -26,6 +26,7 @@ _MAX_DATA_ROWS = 1_048_576 - 1  # Each sheet needs its header row.
 # XML 1.0 forbids these controls and noncharacters. The pinned writer also
 # emits literal CR, which XML readers normalize to LF.
 _LOSSY_TEXT = re.compile(r"[\x00-\x08\x0b-\x1f\ud800-\udfff\ufffe\uffff]")
+_OOXML_ESCAPE = re.compile(r"_x[0-9A-Fa-f]{4}_")
 
 type _Summary = dict[str, str | int | None]
 
@@ -39,6 +40,8 @@ def _integer(value: int | None, field: str) -> int:
 def _text(sheet: Worksheet, value: str) -> Cell:
     if not isinstance(value, str) or not value or _LOSSY_TEXT.search(value):
         raise ValueError(f"{sheet.title} contains text that cannot round-trip through XLSX")
+    if token := _OOXML_ESCAPE.search(value):
+        raise ValueError(f"{sheet.title} contains the literal OOXML escape {token[0]!r}")
     if len(value.encode("utf-16-le")) > 2 * 32767:
         raise ValueError(f"{sheet.title} contains text longer than 32767 UTF-16 code units")
     cell = Cell(sheet, value=value)
@@ -59,8 +62,15 @@ def _header(sheet: Worksheet, names: tuple[str, ...], widths: tuple[int, ...]) -
 
 
 def _check_source_rows(result: Reconciliation, diagnostics: list[Diagnostic]) -> None:
-    if diagnostics and len({outcome.txn_id for outcome in result.outcomes}) != len(result.outcomes):
-        raise ValueError("a missing amount requires a unique linked pair")
+    if diagnostics:
+        complete_keys = set()
+        for outcome in result.outcomes:
+            row = outcome.left or outcome.right
+            if row is None or _missing_key_fields(row, result.key_fields):
+                continue
+            if outcome.txn_id in complete_keys:
+                raise ValueError("a missing amount requires a unique linked pair")
+            complete_keys.add(outcome.txn_id)
     for side, rows, coverage in (
         ("left", (item.left for item in result.outcomes), result.left_coverage),
         ("right", (item.right for item in result.outcomes), result.right_coverage),
@@ -109,8 +119,8 @@ def _summary(result: Reconciliation, partial: bool) -> _Summary:
 
 def _key_values(txn_id: str | tuple[str, ...], key_fields: tuple[str, ...]) -> tuple[str, ...]:
     if key_fields == TXN_ID_FIELDS:
-        if not isinstance(txn_id, str) or not txn_id.strip(" "):
-            raise ValueError("export requires a nonblank scalar txn_id")
+        if not isinstance(txn_id, str):
+            raise ValueError("export requires a scalar text txn_id")
         return (txn_id,)
     if not isinstance(txn_id, tuple) or len(txn_id) != len(key_fields):
         raise ValueError(f"outcome requires an ordered tuple for {key_fields!r}")
@@ -123,9 +133,9 @@ def _key_cells(sheet: Worksheet, key: tuple[str, ...]) -> tuple[Cell | None, ...
     return tuple(None if value == "" else _text(sheet, value) for value in key)
 
 
-def _check_composite_key(outcome: Outcome, row: SourceRow) -> bool:
+def _check_key(outcome: Outcome, row: SourceRow, key_fields: tuple[str, ...]) -> bool:
     """Check the disposition against the source fields and report whether the key is incomplete."""
-    missing = _missing_key_fields(row, ACCOUNT_REF_FIELDS)
+    missing = _missing_key_fields(row, key_fields)
     if not missing:
         if outcome.disposition.startswith("Quarantine, missing ") and outcome.disposition not in (
             "Quarantine, missing left counterpart", "Quarantine, missing right counterpart",
@@ -238,7 +248,7 @@ def _write_workbook(path: Path, result: Reconciliation) -> tuple[_Summary, list[
             for side, row in (("left", outcome.left), ("right", outcome.right)):
                 if row is not None:
                     _source_row(sources, side, row, source_fields, key, missing)
-                    if key_fields == ACCOUNT_REF_FIELDS and _check_composite_key(outcome, row):
+                    if _check_key(outcome, row, key_fields):
                         has_incomplete_keys = True
             if missing is not None:
                 diagnostics.append(missing)

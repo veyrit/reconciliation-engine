@@ -201,7 +201,7 @@ class IncompleteKeyExportTests(unittest.TestCase):
         for identifier in (b"", b"   "):
             with self.subTest(identifier=identifier):
                 header = b"txn_id,amount,currency\n"
-                self.left.write_bytes(header + identifier + b",1,USD\n")
+                self.left.write_bytes(header + identifier + b",,USD\n")
                 self.right.write_bytes(header)
                 self.assert_rejected(reconcile_csv(self.left, self.right))
 
