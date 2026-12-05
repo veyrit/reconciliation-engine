@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 862 472" role="img" aria-labelledby="title desc">
+  <title id="title">CSV reconciliation and audit provenance</title>
+  <desc id="desc">The CLI calls the Python API. The reader hashes both input files. Matching produces the held result. The exporter writes a workbook, hashes its final bytes, and includes that digest and both input hashes in the manifest.</desc>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#53616d"/></marker></defs>
+  <rect width="862" height="472" rx="12" fill="#ffffff"/>
+  <g fill="none" stroke="#53616d" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)">
+    <path id="edge-cli-api" d="M 600 65 H 557"/>
+    <path id="edge-inputs-read" d="M 92 110 V 156"/>
+    <path id="edge-api-read" d="M 431 110 V 134 H 184 V 156"/>
+    <path id="edge-read-compare" d="M 262 207 H 304"/>
+    <path id="edge-compare-result" d="M 551 207 H 593"/>
+    <path id="edge-result-export" d="M 720 251 V 297"/>
+    <path id="edge-export-xlsx" d="M 600 348 H 557"/>
+    <path id="edge-xlsx-manifest" d="M 311 348 H 269"/>
+    <path id="edge-export-manifest" d="M 720 392 V 428 H 142 V 398"/>
+  </g>
+  <g font-family="DejaVu Sans, Arial, sans-serif" text-anchor="middle">
+    <g id="node-inputs">
+      <rect x="22" y="22" width="240" height="88" rx="10" fill="#fff5df" stroke="#b39b66"/>
+      <text x="142" y="51" fill="#18283a" font-size="19" font-weight="bold">Left and right CSVs</text>
+      <text x="142" y="75" fill="#334555" font-size="13.5">Original UTF-8 bytes</text>
+      <text x="142" y="94" fill="#334555" font-size="13.5">Read-only inputs</text>
+    </g>
+    <g id="node-api">
+      <rect x="311" y="22" width="240" height="88" rx="10" fill="#e9f0ff" stroke="#758caf"/>
+      <text x="431" y="51" fill="#18283a" font-size="19" font-weight="bold">reconcile_csv</text>
+      <text x="431" y="75" fill="#334555" font-size="13.5">Python API</text>
+      <text x="431" y="94" fill="#334555" font-size="13.5">Runs reading and matching</text>
+    </g>
+    <g id="node-cli">
+      <rect x="600" y="22" width="240" height="88" rx="10" fill="#e9f0ff" stroke="#758caf"/>
+      <text x="720" y="51" fill="#18283a" font-size="19" font-weight="bold">veyrit-reconcile</text>
+      <text x="720" y="75" fill="#334555" font-size="13.5">Installed CLI</text>
+      <text x="720" y="94" fill="#334555" font-size="13.5">Calls the API and full exporter¹</text>
+    </g>
+    <g id="node-read">
+      <rect x="22" y="163" width="240" height="88" rx="10" fill="#f2f5f7" stroke="#98a5ad"/>
+      <text x="142" y="192" fill="#18283a" font-size="19" font-weight="bold">CSV reader</text>
+      <text x="142" y="216" fill="#334555" font-size="13.5">Read named headers and fields</text>
+      <text x="142" y="235" fill="#334555" font-size="13.5">Hash original bytes on each side</text>
+    </g>
+    <g id="node-compare">
+      <rect x="311" y="163" width="240" height="88" rx="10" fill="#f2f5f7" stroke="#98a5ad"/>
+      <text x="431" y="192" fill="#18283a" font-size="19" font-weight="bold">compare_rows</text>
+      <text x="431" y="216" fill="#334555" font-size="13.5">Group rows by declared keys</text>
+      <text x="431" y="235" fill="#334555" font-size="13.5">Compare exact USD cents</text>
+    </g>
+    <g id="node-result">
+      <rect x="600" y="163" width="240" height="88" rx="10" fill="#f2f5f7" stroke="#98a5ad"/>
+      <text x="720" y="192" fill="#18283a" font-size="19" font-weight="bold">Reconciliation result</text>
+      <text x="720" y="216" fill="#334555" font-size="13.5">Outcomes, coverage and totals</text>
+      <text x="720" y="235" fill="#334555" font-size="13.5">Input hashes and declarations</text>
+    </g>
+    <g id="node-manifest">
+      <rect x="22" y="304" width="240" height="88" rx="10" fill="#e6f3ef" stroke="#6b9587"/>
+      <text x="142" y="333" fill="#18283a" font-size="19" font-weight="bold">manifest.json</text>
+      <text x="142" y="357" fill="#334555" font-size="13.5">SHA-256 for each input CSV</text>
+      <text x="142" y="376" fill="#334555" font-size="13.5">and the finalized workbook</text>
+    </g>
+    <g id="node-xlsx">
+      <rect x="311" y="304" width="240" height="88" rx="10" fill="#e6f3ef" stroke="#6b9587"/>
+      <text x="431" y="333" fill="#18283a" font-size="19" font-weight="bold">reconciliation.xlsx</text>
+      <text x="431" y="357" fill="#334555" font-size="13.5">Styled, write-only workbook</text>
+      <text x="431" y="376" fill="#334555" font-size="13.5">Closed before hashing</text>
+    </g>
+    <g id="node-export">
+      <rect x="600" y="304" width="240" height="88" rx="10" fill="#f2f5f7" stroke="#98a5ad"/>
+      <text x="720" y="333" fill="#18283a" font-size="19" font-weight="bold">write_export</text>
+      <text x="720" y="357" fill="#334555" font-size="13.5">Consume the held result</text>
+      <text x="720" y="376" fill="#334555" font-size="13.5">Publish a new output directory</text>
+    </g>
+    <text x="431" y="422" fill="#334555" font-size="13.5">Manifest data from the same result</text>
+  </g>
+  <text x="22" y="459" fill="#42505d" font-family="DejaVu Sans, Arial, sans-serif" font-size="13">¹ The default CLI profile writes schema v4. The legacy profile selects compatible schemas 1–3.</text>
+</svg>

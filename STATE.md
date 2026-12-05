@@ -494,9 +494,27 @@ of the finished workbook matched independently computed SHA-256 values.
 The new Python 3.13 workflow runs the suite and tests the installed package
 alongside the existing history and hook scan workflow. Hosted results are pending.
 
+## Step 69 — README, architecture and walkthrough preparation
+
+Starting local checkpoint: `e5249b873ce1d850eb68a74300dfadf6c998315b`. The README documents the release
+candidate's Python API, installed CLI, styled XLSX workbook and JSON audit
+manifest. The owner deferred a local GUI wrapper to future work, with
+interactive dashboard and UI work planned for Flagship 3.
+
+The local gates exercised the documented setup and synthetic Example 1
+against the installed package, checked the published benchmark figures
+against the committed Step 67 observations, and checked reproduction of the
+architecture SVG. The workbook and manifest reported a +678-cent difference.
+All 163 existing test methods passed on Huawei. The walkthrough script and
+synthetic example are prepared for OBS. Actual footage, length and file size
+await capture and inspection.
+
 ## Exact Next Atomic Step
 
-Prepare the production README and code-generated architecture SVG against this release
-scope. Rehearse the synthetic OBS walkthrough and cross-check every quoted Step 67
-figure against benchmarks/step67-results.json. Mutation testing, hosted test and secret
-scan runs, a fresh Lenovo Debian 13 clone, and the final claims audit remain pending.
+Run the release-candidate mutation/adversarial gate in disposable checkouts
+and retain the clean control and targeted failing-test evidence. Prepare final
+1.0.0 wheel metadata, align version-specific tests and README wording, and
+build and verify that exact wheel before selecting the release commit. Verify
+both hosted workflows and a fresh Lenovo Debian 13 clone on that same SHA,
+then complete the recorded walkthrough and claims audit before tagging v1.0.0.
+The current wheel is 1.0.0rc1. Release and hosted evidence remain pending.
