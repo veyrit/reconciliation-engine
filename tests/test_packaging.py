@@ -25,7 +25,7 @@ class PackagingTests(unittest.TestCase):
     def test_static_project_metadata(self):
         project = self.config["project"]
         self.assertEqual(project["name"], "veyrit-reconciliation-engine")
-        self.assertEqual(project["version"], "1.0.0rc1")
+        self.assertEqual(project["version"], "1.0.0")
         self.assertEqual(project["requires-python"], ">=3.13,<3.14")
         self.assertEqual(project["authors"], [{"name": "veyrit"}])
         self.assertTrue(project["description"].strip())

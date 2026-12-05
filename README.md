@@ -120,6 +120,6 @@ printf 'Benchmark directory: %s\n' "$bench_dir"
 
 ## Release scope and license
 
-This checkout contains the `1.0.0rc1` release candidate of `veyrit-reconciliation-engine`. The v1.0.0 scope for Flagship 1 includes the Python API, installed CLI, styled `reconciliation.xlsx` workbook and `manifest.json` audit package. The owner deferred a local GUI or UI wrapper. Interactive dashboard and UI work belongs to Flagship 3.
+The `1.0.0` distribution of `veyrit-reconciliation-engine` is under local release verification in this checkout. The v1.0.0 scope for Flagship 1 includes the Python API, installed CLI, styled `reconciliation.xlsx` workbook and `manifest.json` audit package. The owner deferred a local GUI or UI wrapper. Interactive dashboard and UI work belongs to Flagship 3.
 
 [MIT License](LICENSE)

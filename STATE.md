@@ -509,12 +509,38 @@ All 163 existing test methods passed on Huawei. The walkthrough script and
 synthetic example are prepared for OBS. Actual footage, length and file size
 await capture and inspection.
 
+## Step 70 — Local release verification and version 1.0.0
+
+Starting local checkpoint: `7d2d378502308d8b9de98e09f1ea1d5e801602a9`. All 163 existing test methods passed
+for the 1.0.0 candidate on Huawei. The offline build produced the MIT-licensed
+`veyrit-reconciliation-engine` 1.0.0 wheel. A separate environment installed
+that wheel and ran the API, console command and module CLI on the synthetic
+Example 1 ledgers. The reopened workbook and manifest reported +678 cents.
+SHA-256 checks covered both inputs and the finalized workbook.
+
+The mutation check ran four distinct faults in disposable copies. Each named
+test passed on its clean control, failed by assertion on the changed behavior,
+and passed again on the clean implementation. To repeat the check from the
+repository root and retain its JSON receipt, run:
+
+```bash
+proof_dir=$(mktemp -d)
+.venv/bin/python -I -B scripts/verify_mutations.py --receipt "$proof_dir/mutations.json"
+```
+
+| Deliberate fault | Existing test that detected it |
+|---|---|
+| signed-ledger-difference | `tests.test_example1.Example1Tests.test_contract` |
+| unknown-total | `tests.test_example3.Example3Tests.test_contract` |
+| inclusive-tolerance | `tests.test_slice_b.SliceBTests.test_example10_at_two_cents_and_swapped` |
+| labeled-input-hash | `tests.test_input_hashes.InputHashTests.test_header_only_files_and_decoded_rows` |
+
 ## Exact Next Atomic Step
 
-Run the release-candidate mutation/adversarial gate in disposable checkouts
-and retain the clean control and targeted failing-test evidence. Prepare final
-1.0.0 wheel metadata, align version-specific tests and README wording, and
-build and verify that exact wheel before selecting the release commit. Verify
-both hosted workflows and a fresh Lenovo Debian 13 clone on that same SHA,
-then complete the recorded walkthrough and claims audit before tagging v1.0.0.
-The current wheel is 1.0.0rc1. Release and hosted evidence remain pending.
+Use the reviewed local commit as the candidate for a GitHub branch push. Confirm
+the intended repository and visibility before the first external publication.
+Record successful hosted runs of both the Python tests and secret scan on that
+commit. Fresh-clone the same SHA on Lenovo Debian 13, run the documented setup,
+tests and reproducibility checks. Record a raw 45–60 second OBS MP4 under
+100 MB and inspect its duration, size and legibility. Complete the claims
+audit before tagging `v1.0.0`.
