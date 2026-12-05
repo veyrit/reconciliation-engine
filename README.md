@@ -94,6 +94,10 @@ repo=$(pwd -P)
 ```
 
 
+At commit `ac632062ef5378dd0dae3bf6e663c08dcdc10822`, both GitHub push workflows passed. [Python 3.13 tests](https://github.com/veyrit/reconciliation-engine/actions/runs/47510885596/attempts/1) · [Secret scan](https://github.com/veyrit/reconciliation-engine/actions/runs/47510885600/attempts/1)
+
+A fresh clone on Lenovo Debian 13 passed all 163 tests and caught the same four deliberate mutations as Huawei. The clean and restored controls passed. The installed API and CLI both reproduced Example 1’s **+678 cents**. The two machines built identical 1.0.0 wheels (SHA-256 `c990bdacfba5d190e41272d2c6f76484a2701be40acf8b17901f1dd0568532f4`).
+
 ## Measured performance
 
 
@@ -118,8 +122,10 @@ printf 'Benchmark directory: %s\n' "$bench_dir"
 ```
 
 
+One cold run on Lenovo Debian 13 processed the same 200,000 input rows in 44.086 s (4,536.6 input rows/s, 376.2 MiB peak CLI RSS). The input hashes, 104,000 outcomes and reopened workbook and manifest semantics matched all six Huawei trials.
+
 ## Release scope and license
 
-The `1.0.0` distribution of `veyrit-reconciliation-engine` is under local release verification in this checkout. The v1.0.0 scope for Flagship 1 includes the Python API, installed CLI, styled `reconciliation.xlsx` workbook and `manifest.json` audit package. The owner deferred a local GUI or UI wrapper. Interactive dashboard and UI work belongs to Flagship 3.
+The distribution version at the verified commit is `1.0.0`. The v1.0.0 scope for Flagship 1 includes the Python API, installed CLI, styled `reconciliation.xlsx` workbook and `manifest.json` audit package. The owner deferred a local GUI or UI wrapper. Interactive dashboard and UI work belongs to Flagship 3.
 
 [MIT License](LICENSE)

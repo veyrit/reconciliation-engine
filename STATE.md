@@ -1,6 +1,6 @@
 # Reconciliation engine state
 
-Local state, 4 December 2026. The ten worked examples and the approved first USD implementation profile in `docs/reconciliation-contract.md` specify expected behavior.
+Release verification through 5 December 2026. The ten worked examples and the approved first USD implementation profile in `docs/reconciliation-contract.md` specify expected behavior.
 
 ## Completed
 
@@ -29,7 +29,7 @@ The operator reported PASS on Huawei for Steps 14 through 18. Step 16 checked th
 
 The operator reported Step 19 PASS at local checkpoint `71e1e7933b83203d40d899f77c10ec9a67d82987` for the ten contract examples and STATE.md.
 
-Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. A hosted GitHub Actions result and a fresh Lenovo/Debian clone run are pending. The Huawei gates verified workbook and JSON audit manifest export for Example 1 in Step 45, Example 2 in Step 48, Example 3 in Step 51 and the fully priced Example 4 in Step 54. Step 57 verified that Example 5’s two right-header failures produced no export and that its valid control produced a schema v1 workbook and manifest. Step 60 verified Examples 6 through 8, priced incomplete scalar keys and the OOXML escape guard. Step 61 recorded a CLEAR static review of Export Batch A. Step 64 recovery verified Export Batch B against Examples 9 and 10 and the first USD profile. The fresh read-only review of all ten corrected paths returned CLEAR. The Step 66 CLI checks are recorded below. The Step 67 local throughput, peak RSS and writer decision are recorded below.
+Local engine verification covers Examples 1 through 10 and the first USD profile in the Step 39 test run. Steps 71–74 below record the subsequent hosted CI, Debian 13 clean-clone and walkthrough results for version 1.0.0. The Huawei gates verified workbook and JSON audit manifest export for Example 1 in Step 45, Example 2 in Step 48, Example 3 in Step 51 and the fully priced Example 4 in Step 54. Step 57 verified that Example 5’s two right-header failures produced no export and that its valid control produced a schema v1 workbook and manifest. Step 60 verified Examples 6 through 8, priced incomplete scalar keys and the OOXML escape guard. Step 61 recorded a CLEAR static review of Export Batch A. Step 64 recovery verified Export Batch B against Examples 9 and 10 and the first USD profile. The fresh read-only review of all ten corrected paths returned CLEAR. The Step 66 CLI checks are recorded below. The Step 67 local throughput, peak RSS and writer decision are recorded below.
 
 ## Known Edge Cases
 
@@ -535,12 +535,16 @@ proof_dir=$(mktemp -d)
 | inclusive-tolerance | `tests.test_slice_b.SliceBTests.test_example10_at_two_cents_and_swapped` |
 | labeled-input-hash | `tests.test_input_hashes.InputHashTests.test_header_only_files_and_decoded_rows` |
 
+## Steps 71–74 — Release evidence and claims audit
+
+The verified implementation is commit `ac632062ef5378dd0dae3bf6e663c08dcdc10822`. The release covers the Python API, installed CLI, styled workbook and JSON audit manifest. The owner deferred a local GUI wrapper and assigned interactive dashboard work to Flagship 3.
+
+- **Public branch and CI.** The outgoing `main` contained 24 reachable commits and passed the local Gitleaks history scan before publication. Both push workflows passed on the verified commit. [Python 3.13 tests](https://github.com/veyrit/reconciliation-engine/actions/runs/47510885596/attempts/1) · [Secret scan](https://github.com/veyrit/reconciliation-engine/actions/runs/47510885600/attempts/1)
+- **Fresh Debian 13 clone.** Lenovo ran the documented setup, passed all 163 tests, recorded four mutation kills with passing clean and restored controls, and regenerated the architecture SVG byte for byte. The installed API and CLI reproduced Example 1. The version 1.0.0 wheel matched Huawei’s SHA-256, `c990bdacfba5d190e41272d2c6f76484a2701be40acf8b17901f1dd0568532f4`.
+- **Workload reproduction.** On 100,000 synthetic rows per side, Lenovo verified 104,000 outcomes, the two input hashes and the same workbook and manifest semantics as all six Huawei trials. The single Lenovo observation was 44.086 s, 4,536.6 input rows/s and 376.2 MiB peak CLI RSS. The Step 67 table reports Huawei medians from three runs per writer.
+- **Walkthrough.** The local OBS MP4 measured 51.967 s and 2,198,428 bytes at 1920 × 1200. Its SHA-256 was `7fe68f9403b3604de413de12ccb20cee6208903e7f26f8b423fc3cfa151f675b`. The operator reported silent audio and confirmed on playback that all five shots and the three file/manifest digest pairs were legible. Example 1 accounted for six source rows in four outcomes, with USD totals of $180.15 and $173.37 and a signed difference of +$6.78.
+- **Claims audit.** The documentation checkpoint reconciles the README with the verified implementation, MIT license, architecture diagram, recorded benchmark observations and walkthrough evidence. The measurements and hosted run links identify the implementation commit above.
+
 ## Exact Next Atomic Step
 
-Use the reviewed local commit as the candidate for a GitHub branch push. Confirm
-the intended repository and visibility before the first external publication.
-Record successful hosted runs of both the Python tests and secret scan on that
-commit. Fresh-clone the same SHA on Lenovo Debian 13, run the documented setup,
-tests and reproducibility checks. Record a raw 45–60 second OBS MP4 under
-100 MB and inspect its duration, size and legibility. Complete the claims
-audit before tagging `v1.0.0`.
+Publish the documentation checkpoint on `main` and verify both hosted workflows on that exact commit. The `v1.0.0` tag and GitHub Release are pending the owner’s publication decision.
